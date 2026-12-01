@@ -42,6 +42,7 @@ also works.
   habitat_edge_maps.Rmd                  edge-type and water-body maps
   pub_table_tows_all.Rmd                 effort / catch summary table
 appendix_salinity_temperature_wateryear/ salinity, temperature & water-year appendix (own README)
+appendix_skt_kodiak_trawl/               Spring Kodiak Trawl catch models: WY2017-2021 + full record WY2002-2023 (own README)
 appendix_seasonal_smooth_sensitivity/    s(water-year day) basis-dimension sensitivity appendix
   appendix_spline_sensitivity.R          refits TPS catch at k = 10, 6, 4, 3 (+ standardized) -> cache + figure
   appendix_spline_sensitivity.Rmd        appendix text, tables and Fig. S1 from the cache
@@ -80,6 +81,8 @@ EDSM 22–27.
 | `TPSCatchWithCSLength.csv` | TPS fish-level fork lengths |
 | `Tidal_Parr_Complete_tides.csv`, `station_code_timestamp.csv` | TPS sample date-times |
 | `Tide_Stations.csv` | NOAA CO-OPS gauges considered for water-surface elevation |
+| `appendix_skt_kodiak_trawl/data/SKT.accdb` (+ metadata PDFs) | CDFW Spring Kodiak Trawl database, Oct 2024 release (SKT appendix only) |
+| `web_downloads/dayflow/dayflow-results-1997-2025.csv` | CA DWR Dayflow; 30-day outflow for the SKT database runs |
 
 **Pulled from public web services** (code in this repository):
 

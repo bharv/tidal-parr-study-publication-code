@@ -1,0 +1,1051 @@
+---
+title: "Appendix: Spring Kodiak Trawl (SKT) Chinook catch models, full record WY2002-2023"
+output: html_notebook
+---
+
+Full-record companion to `appendix_skt_kodiak_trawl/skt_catch_models.Rmd`. That notebook models WY2017-2021, matching the
+TPS/EDSM years, and its outputs (`appendix_skt_kodiak_trawl/{data,fits,cache,figs}/`) are left untouched.
+This appendix fits the **same model set** with the **same likelihood, offset, smooth, priors,
+sampler settings, PSIS-LOO, stacking and figures** to every SKT year available, WY2002-2023.
+Twenty-two years of fixed-station sampling give the outflow and Secchi effects a much wider and
+more independent range of conditions than five years do.
+
+**Kept separate.** Everything this notebook writes goes under `appendix_skt_kodiak_trawl/full_record/`:
+
+| path | contents |
+|---|---|
+| `appendix_skt_kodiak_trawl/data/SKT.accdb` (+ metadata PDFs) | CDFW SKT database (read only), exported to `appendix_skt_kodiak_trawl/data/csv_export/` |
+| `appendix_skt_kodiak_trawl/full_record/data/` | full-record model dataset, correlation screen, build checks |
+| `appendix_skt_kodiak_trawl/full_record/fits/` | compact fits, slim LOO sidecars, comparison tables, diagnostics |
+| `appendix_skt_kodiak_trawl/full_record/cache/` | figure cache |
+| `appendix_skt_kodiak_trawl/full_record/figs/` | figures (`skt_full_*`, `sal_skt_full_*`) |
+| `appendix_skt_kodiak_trawl/skt_full_run_fits.R` | command-line runner (calls this notebook's chunks) |
+
+**Second run, same code.** Setting the environment variable `SKT_RUN=wy2017_2021` refits WY2017-2021
+only, from the database counts, into `appendix_skt_kodiak_trawl/wy2017_2021_db/` (files tagged `skt_wy1721db`).
+It replaces the response of the original WY2017-2021 notebook, which came from
+`All_Surveys_Combined_v7.3.csv`. That file counted each *distinct* fork length once per tow, so
+fish of the same length in one tow were dropped: 1,928 measured fish instead of 2,826 at these 16
+stations in WY2002-2021, and 390 instead of 583 fish < 75 mm. Its other SKT values (volume,
+outflow, Secchi, catch) match the database exactly. The original WY2017-2021 outputs are kept as
+they were for comparison.
+
+## How the data differ from the WY2017-2021 notebook
+
+* **Source.** Tows, catch, fork lengths and water quality come straight from the CDFW database
+  (`SKT.accdb`, Oct 2024 release), not from `All_Surveys_Combined_v7.3.csv`. The combined file
+  stops at WY2021, and it treats some Chinook as unmeasured that the database has lengths for
+  (all 93 Chinook caught on 9 Feb 2017 have fork lengths, 34-54 mm). The build checks below
+  compare the two sources tow by tow for WY2002-2021.
+* **Stations.** The same 16 fixed stations as the WY2017-2021 notebook (all inside the TPS study
+  region). Coordinates, distance along channel, distance off the mainstem and water-body type
+  are station constants, so they are taken from the combined file for each station.
+* **Volume** = A x K x D (CDFW metadata): mouth area A = 7.62 m x 1.83 m = 13.94 m2, flowmeter
+  factor K = 0.026873, D = meter counts. The meter rolls over at 1,000,000, so a negative D gets
+  1,000,000 added. This reproduces the combined file's volumes exactly.
+* **30-day outflow** = trailing 30-day mean (sample day included) of the Dayflow Net Delta
+  Outflow Index `OUT`, computed here from `data/web_downloads/dayflow/dayflow-results-1997-2025.csv`.
+  It reproduces the combined file's `OUT_Moving_Mean_30d` exactly.
+* **Secchi** (cm), **temperature** and **specific conductance** are field values on each tow.
+  Salinity is PSS-78 from specific conductance, as before. Turbidity was not modelled in the
+  WY2017-2021 set (Secchi is the clarity covariate) and is not built here.
+* **Window.** December-June, as for TPS/EDSM. SKT normally samples January-May; December
+  surveys were run in WY2015-2020, supplemental mid-month surveys in WY2003-2007, and a few
+  stations got two 5-minute tows instead of one 10-minute tow after 2009. Every tow is one row
+  with its own volume, so the offset handles tow length.
+
+**Known gear change.** The cod end was 1/8-inch mesh from midway through survey 3 of 2004
+through 2006, and 1/4-inch otherwise. A finer cod end can retain more small fish, which is
+exactly the < 75 mm response. The flag `codend_eighth` (WY2004 surveys 3+, WY2005-2006) is in
+the dataset, and the optional chunk at the end refits the top models with it as a covariate.
+The main fits do not include it (see section 8 for why).
+
+## Model set
+
+Identical to the WY2017-2021 notebook (numbers follow EDSM). Base formula:
+`n_l_75 ~ <fixef> + s(water_year_day) + offset(log(Volume)) + (1|StationCode)`, negative
+binomial. Main set 0-11, 14, 17-21; appendix set 22-26 (salinity, temperature), reported
+separately under the project's salinity rule. No water-year term and no survey-occasion
+effect, for the same reasons as before (both would absorb the between-year outflow signal).
+
+```{r repo-root, include=FALSE}
+# Run every chunk from the repository root (the folder holding the .Rproj file), as the
+# other PNAS notebooks do. Base R only.
+find_repo_root <- function(path = getwd()) {
+  p <- normalizePath(path)
+  while (!length(list.files(p, pattern = "\\.Rproj$"))) {
+    if (dirname(p) == p) stop("No .Rproj file found above ", path)
+    p <- dirname(p)
+  }
+  p
+}
+knitr::opts_knit$set(root.dir = find_repo_root())
+```
+
+```{r setup, message=FALSE, warning=FALSE}
+library(tidyverse)
+library(brms)
+library(rstan)
+library(loo)
+library(posterior)
+library(oce)        # swSCTp(): PSS-78 salinity from specific conductance
+library(DHARMa)
+library(patchwork)
+
+options(mc.cores = parallel::detectCores())
+```
+
+Config: the only place paths are set.
+```{r config}
+SKT_DIR    <- "appendix_skt_kodiak_trawl"
+SRC_DIR    <- file.path(SKT_DIR, "data")                 # SKT.accdb + metadata (read only)
+EXPORT_DIR <- file.path(SRC_DIR, "csv_export")           # tables exported from SKT.accdb
+# Two runs share this notebook. SKT_RUN=full (default): every year. SKT_RUN=wy2017_2021: the
+# TPS/EDSM years refitted from the database counts (the original WY2017-2021 notebook used the
+# combined-file counts, which drop repeated lengths within a tow). Each run has its own folder.
+RUN <- Sys.getenv("SKT_RUN", "full")
+run_cfg <- switch(RUN,
+  full        = list(years = 2002:2023, dir = "full_record",    tag = "skt_full",
+                     label = "SKT full record, WY2002-2023"),
+  wy2017_2021 = list(years = 2017:2021, dir = "wy2017_2021_db", tag = "skt_wy1721db",
+                     label = "SKT WY2017-2021 (database counts)"),
+  stop("SKT_RUN must be full or wy2017_2021"))
+TAG       <- run_cfg$tag
+RUN_LABEL <- run_cfg$label
+OUT_DIR    <- file.path(SKT_DIR, run_cfg$dir)
+DATA_DIR   <- file.path(OUT_DIR, "data")
+FIT_DIR    <- file.path(OUT_DIR, "fits")
+FIG_DIR    <- file.path(OUT_DIR, "figs")
+CACHE_DIR  <- file.path(OUT_DIR, "cache")
+OUT_TXT    <- file.path(FIT_DIR, "skt_fits_output.txt")
+DIAG_CSV   <- file.path(FIT_DIR, "skt_fit_diagnostics.csv")
+CACHE_PATH <- file.path(CACHE_DIR, paste0(TAG, "_figure_cache.rds"))
+for (d in c(EXPORT_DIR, DATA_DIR, FIT_DIR, FIG_DIR, CACHE_DIR)) dir.create(d, recursive = TRUE, showWarnings = FALSE)
+
+YEARS    <- run_cfg$years
+MONTHS   <- c(12, 1:6)          # Dec-Jun, as for TPS/EDSM and the WY2017-2021 SKT set
+RESPONSE <- "n_l_75"            # "n_l_75" (default) or "n_l_75_exp" (sensitivity)
+
+SKT_STATIONS <- c(340, 405, 411, 418, 501, 504, 508, 513, 519, 520, 602, 606, 609, 610, 801, 804)
+CHINOOK_CODE <- 9               # tblOrganismCodes: chinook salmon
+NET_AREA_M2  <- 7.62 * 1.83     # Kodiak trawl mouth
+METER_K      <- 0.026873027     # flowmeter calibration factor
+DAYFLOW_CSV  <- "data/web_downloads/dayflow/dayflow-results-1997-2025.csv"
+MODEL_CSV    <- file.path(DATA_DIR, paste0(TAG, "_tow_model_data.csv"))
+
+CFS_TO_CMS <- 0.0283168
+```
+
+# 1. Data
+
+## 1a. Export the SKT database
+
+`mdbtools` (`brew install mdbtools`) reads the Access file. Skipped when the CSVs exist.
+```{r export-accdb}
+SKT_TABLES <- c("StationsSKT", "tblSample", "tblCatch", "tblFishInfo", "tblOrganismCodes")
+for (t in SKT_TABLES) {
+  f <- file.path(EXPORT_DIR, paste0(t, ".csv"))
+  if (!file.exists(f)) system2("mdb-export", c(shQuote(file.path(SRC_DIR, "SKT.accdb")), t), stdout = f)
+}
+rd <- function(t) read_csv(file.path(EXPORT_DIR, paste0(t, ".csv")), show_col_types = FALSE, guess_max = 1e6)
+tbl_sample <- rd("tblSample"); tbl_catch <- rd("tblCatch"); tbl_fish <- rd("tblFishInfo")
+```
+
+## 1b. Station constants, outflow, tows
+
+```{r skt-tows}
+water_year_day <- function(d) {
+  wy <- as.integer(format(d, "%Y")) + (as.integer(format(d, "%m")) >= 10)
+  as.numeric(d - as.Date(sprintf("%d-10-01", wy - 1L))) + 1
+}
+
+# Station constants (fixed sites): coordinates, distances, water-body type.
+combined_skt <- read_csv("data/All_Surveys_Combined_v7.3.csv", show_col_types = FALSE, guess_max = 1e5) %>%
+  filter(Survey == "SKT") %>% mutate(date = as.Date(SampleDate, format = "%m/%d/%Y"))
+station_consts <- combined_skt %>%
+  distinct(StationCode, Station_Latitude, Station_Longitude, DistanceAlongChannel, Distance_m, Habitat2020) %>%
+  mutate(StationCode = as.integer(StationCode))
+stopifnot(!anyDuplicated(station_consts$StationCode), setequal(station_consts$StationCode, SKT_STATIONS))
+
+# 30-day trailing mean of Dayflow Net Delta Outflow Index (sample day included).
+dayflow <- read_csv(DAYFLOW_CSV, show_col_types = FALSE) %>%
+  transmute(date = as.Date(Date, format = "%m/%d/%Y"), OUT) %>% arrange(date)
+stopifnot(all(diff(dayflow$date) == 1))
+dayflow$OUT_Moving_Mean_30d <- as.numeric(stats::filter(dayflow$OUT, rep(1 / 30, 30), sides = 1))
+
+# Chinook catch and fork lengths per tow. ForkLength 0 / NA = not measured.
+chn_catch <- tbl_catch %>% filter(OrganismCode == CHINOOK_CODE)
+chn_len   <- tbl_fish %>% semi_join(chn_catch, by = "CatchRowID") %>%
+  left_join(chn_catch %>% select(CatchRowID, SampleRowID), by = "CatchRowID") %>%
+  filter(!is.na(ForkLength), ForkLength > 0)
+per_tow <- chn_catch %>% group_by(SampleRowID) %>% summarise(Chinook_Salmon_Catch = sum(Catch), .groups = "drop") %>%
+  full_join(chn_len %>% group_by(SampleRowID) %>%
+              summarise(N_Meas = n(), n_l_75 = sum(ForkLength < 75), n_adclip = sum(AdFinPresent == 0, na.rm = TRUE),
+                        .groups = "drop"), by = "SampleRowID") %>%
+  mutate(across(-SampleRowID, ~ replace_na(.x, 0)))
+
+skt_raw <- tbl_sample %>%
+  mutate(date = as.Date(substr(SampleDate, 1, 8), format = "%m/%d/%y"),
+         Month = as.integer(format(date, "%m")),
+         water_year = as.integer(format(date, "%Y")) + (Month >= 10)) %>%
+  filter(Station %in% SKT_STATIONS, water_year %in% YEARS, Month %in% MONTHS) %>%
+  left_join(per_tow, by = "SampleRowID") %>%
+  mutate(across(c(Chinook_Salmon_Catch, N_Meas, n_l_75, n_adclip), ~ replace_na(.x, 0)),
+         StationCode    = as.integer(Station),
+         water_year_day = water_year_day(date),
+         meter_counts   = MeterEnd - MeterStart,
+         meter_counts   = ifelse(meter_counts < 0, meter_counts + 1e6, meter_counts),   # rollover
+         Volume         = NET_AREA_M2 * METER_K * meter_counts,
+         # Sensitivity response: expand the measured < 75 mm proportion to the whole catch.
+         n_l_75_exp     = ifelse(N_Meas > 0, round(Chinook_Salmon_Catch * n_l_75 / N_Meas), 0),
+         n_l_75_exp     = pmax(n_l_75_exp, n_l_75),
+         Secchi = Secchi, Temperature = WaterTemperature, Specific_Conductivity = ConductivityTop,
+         Salinity = oce::swSCTp(conductivity = Specific_Conductivity / 1000, temperature = rep(25, n()),
+                                pressure = rep(0, n()), conductivityUnit = "mS/cm", eos = "unesco"),
+         Start_Depth = DepthBottom * 0.3048,
+         codend_eighth = (water_year == 2004 & SurveyNumber >= 3 & SurveyNumber <= 5) |
+                         water_year %in% 2005:2006) %>%
+  left_join(station_consts, by = "StationCode") %>%
+  left_join(dayflow %>% select(date, OUT, OUT_Moving_Mean_30d), by = "date") %>%
+  mutate(habitat2020 = factor(Habitat2020), StationCode = factor(StationCode)) %>%
+  arrange(date, StationCode)
+
+cat(nrow(skt_raw), "SKT tows,", n_distinct(skt_raw$StationCode), "stations, WY",
+    paste(range(skt_raw$water_year), collapse = "-"), "\n")
+yr_tab <- skt_raw %>% group_by(water_year) %>%
+  summarise(tows = n(), months = paste(sort(unique(Month)), collapse = ","),
+            catch = sum(Chinook_Salmon_Catch), measured = sum(N_Meas), n_l_75 = sum(n_l_75),
+            pos_tows = sum(n_l_75 > 0), n_l_75_exp = sum(n_l_75_exp), secchi_na = sum(is.na(Secchi)),
+            out30_cms = round(median(OUT_Moving_Mean_30d) * CFS_TO_CMS), .groups = "drop")
+write_csv(yr_tab, file.path(DATA_DIR, paste0(TAG, "_by_water_year.csv")))
+yr_tab
+```
+
+## 1c. Build checks against the combined file (WY2002-2021)
+
+Tows are matched on station and date (tows with a second same-day tow are compared on the first
+tow only, since the combined file has no meter readings to tell them apart).
+```{r build-checks}
+one_per_day <- function(d) d %>% group_by(StationCode, date) %>% filter(n() == 1) %>% ungroup()
+chk <- one_per_day(skt_raw %>% mutate(StationCode = as.integer(as.character(StationCode)))) %>%
+  select(StationCode, date, Volume, OUT_Moving_Mean_30d, Secchi, Chinook_Salmon_Catch, N_Meas, n_l_75) %>%
+  inner_join(one_per_day(combined_skt %>% mutate(StationCode = as.integer(StationCode))) %>%
+               select(StationCode, date, Volume, OUT_Moving_Mean_30d, Secchi, Chinook_Salmon_Catch, N_Meas, n_l_75),
+             by = c("StationCode", "date"), suffix = c("", "_comb"))
+build_checks <- tibble(
+  matched_tows      = nrow(chk),
+  volume_max_reldiff = max(abs(chk$Volume / chk$Volume_comb - 1), na.rm = TRUE),
+  out30_max_absdiff = max(abs(chk$OUT_Moving_Mean_30d - chk$OUT_Moving_Mean_30d_comb), na.rm = TRUE),
+  secchi_differs    = sum(chk$Secchi != chk$Secchi_comb, na.rm = TRUE),
+  catch_differs     = sum(chk$Chinook_Salmon_Catch != chk$Chinook_Salmon_Catch_comb, na.rm = TRUE),
+  measured_db = sum(chk$N_Meas), measured_comb = sum(chk$N_Meas_comb, na.rm = TRUE),
+  n_l_75_db   = sum(chk$n_l_75), n_l_75_comb   = sum(chk$n_l_75_comb, na.rm = TRUE))
+write_csv(build_checks, file.path(DATA_DIR, paste0(TAG, "_build_checks.csv")))
+build_checks
+chk %>% mutate(wy = as.integer(format(date, "%Y")) + (as.integer(format(date, "%m")) >= 10)) %>%
+  group_by(wy) %>% summarise(n_l_75_db = sum(n_l_75), n_l_75_comb = sum(n_l_75_comb, na.rm = TRUE), .groups = "drop") %>%
+  filter(n_l_75_db != n_l_75_comb)
+```
+
+## 1d. Model dataset and z-scores
+
+Covariates are z-scored on this full-record dataset, so the coefficients are **not** on the
+same scale as the WY2017-2021 set (one SD of outflow is much larger here).
+```{r model-data}
+zs <- function(x) as.vector(scale(x))
+
+skt_dat <- skt_raw %>%
+  transmute(SampleDate = format(date, "%m/%d/%Y"), date, SurveyNumber, StationCode, Station_Latitude,
+            Station_Longitude, water_year, water_year_day, Volume, Chinook_Salmon_Catch, N_Meas, n_l_75,
+            n_l_75_exp, n_adclip, Distance_m, DistanceAlongChannel, OUT_Moving_Mean_30d, Secchi,
+            Temperature, Specific_Conductivity, Salinity, habitat2020, Start_Depth, codend_eighth) %>%
+  drop_na(Volume, Distance_m, DistanceAlongChannel, OUT_Moving_Mean_30d, Secchi, Temperature,
+          Salinity, habitat2020) %>%
+  filter(Volume > 0) %>%
+  mutate(out30_z                  = zs(OUT_Moving_Mean_30d),
+         distance_m_z             = zs(Distance_m),
+         distance_along_channel_z = zs(DistanceAlongChannel),
+         secchi_z                 = zs(Secchi),
+         temperature_z            = zs(Temperature),
+         salinity_z               = zs(Salinity))
+skt_dat$y <- skt_dat[[RESPONSE]]
+
+write_csv(skt_dat, MODEL_CSV)
+cat(nrow(skt_raw) - nrow(skt_dat), "tows dropped for missing covariates or volume;",
+    nrow(skt_dat), "tows in the model dataset; response =", RESPONSE,
+    "; total =", sum(skt_dat$y), "fish; positive tows =", sum(skt_dat$y > 0), "\n")
+skt_dat %>% group_by(codend_eighth) %>%
+  summarise(tows = n(), n_l_75 = sum(n_l_75), per_10k_m3 = 1e4 * sum(n_l_75) / sum(Volume), .groups = "drop")
+```
+
+## 1e. Correlation screen
+
+Pooled and within-water-year correlations. The worst year is reported, because pooling can hide
+a within-year confound.
+```{r correlation-screen}
+cont_vars <- c("out30_z", "distance_along_channel_z", "distance_m_z", "secchi_z",
+               "temperature_z", "salinity_z", "water_year_day")
+pairs <- combn(cont_vars, 2, simplify = FALSE)
+cor_screen <- map_dfr(pairs, function(p) {
+  by_yr <- skt_dat %>% group_by(water_year) %>%
+    summarise(r = suppressWarnings(cor(.data[[p[1]]], .data[[p[2]]])), .groups = "drop")
+  worst <- by_yr[which.max(abs(by_yr$r)), ]
+  tibble(var1 = p[1], var2 = p[2],
+         r_pooled = cor(skt_dat[[p[1]]], skt_dat[[p[2]]]),
+         worst_year = worst$water_year, r_worst_year = worst$r,
+         per_year = paste(sprintf("%d:%.2f", by_yr$water_year, by_yr$r), collapse = " "))
+}) %>% arrange(desc(abs(r_pooled)))
+write_csv(cor_screen, file.path(DATA_DIR, paste0(TAG, "_covariate_correlation_screen.csv")))
+cor_screen %>% mutate(across(where(is.numeric) & !worst_year, ~ round(.x, 2)))
+```
+
+# 2. Models
+
+## Priors
+
+Same priors as the TPS landscape set (and the same `b` and `shape` priors as EDSM):
+`b ~ normal(0, 2.5)` on the z-scale, `shape ~ gamma(2, 0.1)`. The intercept, smooth SD and
+station SD are left at the brms defaults, which brms scales to the data. EDSM's
+`normal(-5.5, 2)` intercept prior is not used: SKT's mean log catch per m3 is about -10.5, more
+than 2 SD away from it. The TPS set made the same choice for the same reason.
+```{r priors}
+catch_priors <- c(prior(normal(0, 2.5), class = "b"),
+                  prior(gamma(2, 0.1),  class = "shape"))
+catch_priors_null <- prior(gamma(2, 0.1), class = "shape")   # fit 0 has no b terms
+```
+
+## Model definitions
+```{r fit-defs}
+fit_defs <- tibble::tribble(
+  ~num, ~set,       ~fixef,                                                                     ~note,
+  0L,  "main",     "",                                                                         "null (smooth + offset + station)",
+  1L,  "main",     "out30_z",                                                                  "",
+  2L,  "main",     "out30_z + distance_along_channel_z",                                       "",
+  3L,  "main",     "out30_z + distance_m_z",                                                   "",
+  4L,  "main",     "out30_z + distance_along_channel_z + distance_m_z",                        "",
+  5L,  "main",     "out30_z * distance_along_channel_z",                                       "",
+  6L,  "main",     "out30_z * distance_m_z",                                                   "",
+  7L,  "main",     "out30_z * distance_along_channel_z + distance_m_z",                        "",
+  8L,  "main",     "out30_z * distance_m_z + distance_along_channel_z",                        "",
+  9L,  "main",     "out30_z * (distance_m_z + distance_along_channel_z)",                      "",
+  10L, "main",     "out30_z * (distance_m_z + distance_along_channel_z) + secchi_z",           "",
+  11L, "main",     "out30_z * (distance_m_z + distance_along_channel_z) + habitat2020 + secchi_z", "",
+  14L, "main",     "out30_z * (distance_m_z + distance_along_channel_z) + habitat2020",        "",
+  17L, "main",     "out30_z + secchi_z",                                                       "",
+  18L, "main",     "out30_z + distance_m_z + secchi_z",                                        "",
+  19L, "main",     "out30_z + distance_along_channel_z + secchi_z",                            "",
+  20L, "main",     "out30_z * distance_m_z + secchi_z",                                        "",
+  21L, "main",     "out30_z * distance_along_channel_z + secchi_z",                            "",
+  # appendix set (EDSM 22-26 analogues): salinity + temperature
+  22L, "appendix", "out30_z * (distance_m_z + distance_along_channel_z) + salinity_z",         "",
+  23L, "appendix", "out30_z * (distance_m_z + distance_along_channel_z) + temperature_z",      "",
+  24L, "appendix", "out30_z + distance_along_channel_z + secchi_z + salinity_z",               "",
+  25L, "appendix", "out30_z * distance_along_channel_z + secchi_z + salinity_z",               "",
+  26L, "appendix", "out30_z * (distance_m_z + distance_along_channel_z) + secchi_z + salinity_z", ""
+)
+MAIN_NUMS <- fit_defs$num[fit_defs$set == "main"]
+ALL_NUMS  <- fit_defs$num
+
+build_skt_formula <- function(fixef) {
+  rhs <- c(fixef, "s(water_year_day)", "offset(log(Volume))", "(1|StationCode)")
+  rhs <- rhs[nzchar(trimws(rhs))]
+  as.formula(paste("y ~", paste(rhs, collapse = " + ")))
+}
+```
+
+## Fit runner and storage
+
+Each fit:
+
+1. `brm()` with `save_pars(all = TRUE)` (moment matching needs the auxiliary draws);
+2. PSIS-LOO, then `loo_moment_match()` if any Pareto k is above the threshold;
+3. saves a **slim LOO sidecar** (`loo_skt_<N>.rds`, about 40 KB: `$psis_object` dropped,
+   `estimates` + `pointwise` kept, which is all `loo_compare()` and stacking use);
+4. saves a **compact fit** (`fit_skt_<N>.rds`, xz-compressed, with the slim LOO in
+   `$criteria$loo` instead of the full one). In the TPS fit files most of the space is the
+   4000 x N `psis_object`. Without it, each SKT fit is a few MB and still supports
+   `posterior_epred`, `conditional_effects`, DHARMa and `summary`;
+5. appends `summary()` to `skt_fits_output.txt`, and appends one diagnostics row (divergences,
+   max R-hat, min ESS, Pareto k before and after moment matching, run time) to
+   `skt_fit_diagnostics.csv`.
+
+The runner skips any fit whose sidecar already exists unless `overwrite = TRUE`.
+```{r fit-runner}
+slim_loo <- function(loo_obj) { loo_obj$psis_object <- NULL; loo_obj }
+
+read_rds_icloud <- function(f, tries = 4) {
+  for (i in seq_len(tries)) {
+    obj <- tryCatch(readRDS(f), error = function(e) e)
+    if (!inherits(obj, "error")) return(obj)
+    try(system2("brctl", c("download", shQuote(f)), stdout = FALSE, stderr = FALSE), silent = TRUE)
+    invisible(tryCatch(readBin(f, "raw", file.info(f)$size), error = function(e) NULL))
+    Sys.sleep(1.5)
+  }
+  stop("could not read ", f, " after ", tries, " tries (iCloud eviction?).")
+}
+
+fit_path <- function(num) file.path(FIT_DIR, sprintf("fit_skt_%d.rds", num))
+loo_path <- function(num) file.path(FIT_DIR, sprintf("loo_skt_%d.rds", num))
+
+fit_skt_model <- function(num, fixef,
+                          data    = skt_dat,
+                          iter    = 3000, warmup = 2000, chains = 4,
+                          control = list(max_treedepth = 12, adapt_delta = 0.99),
+                          overwrite = FALSE, moment_match = TRUE) {
+  if (file.exists(loo_path(num)) && !overwrite) {
+    message("fit_skt_", num, " exists; skipping (overwrite = TRUE to refit)")
+    return(invisible(NULL))
+  }
+  form <- build_skt_formula(fixef)
+  message("=== Fitting fit_skt_", num, " ===  ", deparse1(form))
+  t0 <- Sys.time()
+  fit <- brm(form, family = negbinomial(link = "log"), data = data,
+             prior = if (nzchar(fixef)) catch_priors else catch_priors_null,
+             iter = iter, warmup = warmup, chains = chains, control = control,
+             save_pars = save_pars(all = TRUE), seed = 2026 + num, refresh = 0)
+
+  loo_res  <- loo(fit, save_psis = TRUE)
+  k_thresh <- 0.7   # loo's threshold min(1 - 1/log10(S), 0.7) = 0.7 for S = 4000 draws
+  n_k_pre  <- sum(loo_res$diagnostics$pareto_k > k_thresh)
+  if (moment_match && n_k_pre > 0) loo_res <- loo_moment_match(fit, loo = loo_res)
+  n_k_post <- sum(loo_res$diagnostics$pareto_k > k_thresh)
+
+  np    <- nuts_params(fit)
+  summ  <- posterior::summarise_draws(posterior::as_draws_df(fit), "rhat", "ess_bulk", "ess_tail")
+  diag  <- tibble(fit = paste0("fit_skt_", num), num = num, response = RESPONSE,
+                  formula = deparse1(form), n = nrow(data),
+                  divergences = sum(np$Value[np$Parameter == "divergent__"]),
+                  treedepth_hits = sum(np$Value[np$Parameter == "treedepth__"] >= control$max_treedepth),
+                  max_rhat = max(summ$rhat, na.rm = TRUE),
+                  min_ess_bulk = min(summ$ess_bulk, na.rm = TRUE),
+                  min_ess_tail = min(summ$ess_tail, na.rm = TRUE),
+                  elpd_loo = loo_res$estimates["elpd_loo", "Estimate"],
+                  se_elpd  = loo_res$estimates["elpd_loo", "SE"],
+                  p_loo    = loo_res$estimates["p_loo", "Estimate"],
+                  pareto_k_threshold = k_thresh, n_k_high_pre_mm = n_k_pre, n_k_high_post_mm = n_k_post,
+                  minutes = round(as.numeric(difftime(Sys.time(), t0, units = "mins")), 1))
+
+  fit$criteria$loo <- slim_loo(loo_res)
+  saveRDS(slim_loo(loo_res), loo_path(num))
+  saveRDS(fit, fit_path(num), compress = "xz")
+
+  con <- file(OUT_TXT, open = "a")
+  cat(sprintf("\n\n\nSummary of fit_skt_%d:\n\n", num), file = con)
+  cat(capture.output(summary(fit)), file = con, sep = "\n")
+  close(con)
+  write_csv(diag, DIAG_CSV, append = file.exists(DIAG_CSV))
+
+  rm(fit); gc(verbose = FALSE)
+  invisible(diag)
+}
+
+run_skt_fits <- function(nums = ALL_NUMS, defs = fit_defs, ...) {
+  bad <- setdiff(nums, defs$num)
+  if (length(bad)) stop("No definition for fit(s): ", paste(bad, collapse = ", "))
+  for (num in nums) fit_skt_model(num, defs$fixef[match(num, defs$num)], ...)
+  invisible(NULL)
+}
+```
+
+Run the fits (23: 18 main + 5 appendix). This is slow (see the timing in `skt_fit_diagnostics.csv`), so it is not run on knit. Run it
+interactively, or from the shell (two fits at a time on 8 cores):
+`Rscript appendix_skt_kodiak_trawl/skt_full_run_fits.R` (see that file).
+```{r run-fits, eval=FALSE}
+run_skt_fits(ALL_NUMS)
+```
+
+# 3. Model comparison and stacking
+
+Reads only the slim LOO sidecars. The **main** set is used for the main figures; the
+**appendix** set (main + salinity/temperature 22-26) is used for the `sal_` figures.
+```{r comparison}
+fits_ready <- all(file.exists(loo_path(ALL_NUMS)))
+if (!fits_ready) message("Missing LOO sidecars: ",
+                         paste(ALL_NUMS[!file.exists(loo_path(ALL_NUMS))], collapse = ", "))
+
+load_loo_sidecars <- function(nums) {
+  nums <- nums[file.exists(loo_path(nums))]
+  setNames(lapply(loo_path(nums), read_rds_icloud), paste0("fit_skt_", nums))
+}
+
+compare_and_stack <- function(nums, tag) {
+  loos <- load_loo_sidecars(nums)
+  cmp  <- loo_compare(loos)
+  w    <- loo_model_weights(loos, method = "stacking")
+  w    <- setNames(as.numeric(w), names(loos))
+  tab  <- as.data.frame(cmp) %>% rownames_to_column("fit") %>%
+    mutate(num = as.integer(sub("fit_skt_", "", fit)), stacking_weight = w[fit]) %>%
+    left_join(fit_defs %>% select(num, set, fixef), by = "num")
+  write_csv(tab, file.path(FIT_DIR, sprintf(paste0(TAG, "_loo_comparison_%s.csv"), tag)))
+  saveRDS(w, file.path(FIT_DIR, sprintf(paste0(TAG, "_stacking_weights_%s.rds"), tag)))
+  list(loos = loos, compare = cmp, weights = w, table = tab)
+}
+
+if (any(file.exists(loo_path(MAIN_NUMS)))) {
+  cmp_main <- compare_and_stack(MAIN_NUMS, "main")
+  cmp_all  <- compare_and_stack(ALL_NUMS,  "appendix")
+  cmp_main$table %>% select(fit, elpd_diff, se_diff, elpd_loo, se_elpd_loo, p_loo,
+                            stacking_weight, fixef) %>% mutate(across(where(is.numeric), ~ round(.x, 3)))
+}
+```
+
+Fit diagnostics (sampler + Pareto k).
+```{r fit-diagnostics}
+if (file.exists(DIAG_CSV)) {
+  read_csv(DIAG_CSV, show_col_types = FALSE) %>%
+    group_by(num) %>% slice_tail(n = 1) %>% ungroup() %>% arrange(num) %>%
+    select(fit, divergences, treedepth_hits, max_rhat, min_ess_bulk, min_ess_tail,
+           p_loo, n_k_high_pre_mm, n_k_high_post_mm, minutes)
+}
+```
+
+# 4. Residual diagnostics (DHARMa)
+
+Same four tests as `04_diagnostics/dharma_residual_diagnostics.Rmd` (uniformity KS, dispersion, outliers, zero inflation),
+run on every fit, with simulated responses from `posterior_predict()` (station effects
+included). For the two most heavily weighted main models it also checks residual **spatial**
+autocorrelation (residuals aggregated by station, Moran's I on station coordinates) and
+**temporal** autocorrelation (residuals aggregated by sampling date). Both matter more here
+than for TPS, because the stations are fixed and revisited.
+```{r dharma-fn}
+make_dharma <- function(fit, n_sim = 1000) {
+  set.seed(123)
+  yrep <- posterior_predict(fit, ndraws = n_sim)
+  createDHARMa(simulatedResponse = t(yrep), observedResponse = fit$data$y,
+               fittedPredictedResponse = apply(posterior_epred(fit, ndraws = n_sim), 2, median),
+               integerResponse = TRUE)
+}
+
+run_dharma_diagnostics <- function(num, diag_dir = file.path(FIT_DIR, "DHARMa_diagnostics")) {
+  dir.create(diag_dir, showWarnings = FALSE)
+  fit <- read_rds_icloud(fit_path(num)); lab <- paste0("fit_skt_", num)
+  sim <- make_dharma(fit)
+  t_u <- testUniformity(sim, plot = FALSE); t_d <- testDispersion(sim, plot = FALSE)
+  t_o <- testOutliers(sim, plot = FALSE, type = "bootstrap"); t_z <- testZeroInflation(sim, plot = FALSE)
+  flag <- function(p) if (is.na(p) || p < 0.05) "FLAG" else "pass"
+  png(file.path(diag_dir, paste0(lab, "_2x2.png")), width = 1800, height = 1400, res = 200)
+  par(mfrow = c(2, 2), oma = c(0, 1, 2, 1))
+  plotQQunif(sim); plotResiduals(sim); testDispersion(sim); testZeroInflation(sim)
+  mtext(lab, outer = TRUE, cex = 1.2); dev.off()
+  rm(fit); gc(verbose = FALSE)
+  tibble(fit = lab, ks_p = t_u$p.value, ks_flag = flag(t_u$p.value),
+         disp_ratio = unname(t_d$statistic), disp_p = t_d$p.value, disp_flag = flag(t_d$p.value),
+         outlier_p = t_o$p.value, outlier_flag = flag(t_o$p.value),
+         zi_ratio = unname(t_z$statistic), zi_p = t_z$p.value, zi_flag = flag(t_z$p.value))
+}
+
+dharma_autocorr <- function(num, data = skt_dat) {
+  fit <- read_rds_icloud(fit_path(num)); sim <- make_dharma(fit); rm(fit)
+  st  <- recalculateResiduals(sim, group = data$StationCode)
+  # recalculateResiduals() aggregates in factor-level order -> coordinates in that order
+  xy  <- data %>% distinct(StationCode, Station_Longitude, Station_Latitude) %>% arrange(StationCode)
+  tm  <- recalculateResiduals(sim, group = data$date)
+  t_s <- testSpatialAutocorrelation(st, x = xy$Station_Longitude, y = xy$Station_Latitude, plot = FALSE)
+  t_t <- testTemporalAutocorrelation(tm, time = sort(unique(data$date)), plot = FALSE)
+  tibble(fit = paste0("fit_skt_", num),
+         moran_I_station = unname(t_s$statistic["observed"]), moran_p = t_s$p.value,
+         dw_by_date = unname(t_t$statistic), dw_p = t_t$p.value)
+}
+```
+
+```{r dharma-run, eval=FALSE}
+dharma_summary <- map_dfr(ALL_NUMS[file.exists(fit_path(ALL_NUMS))], run_dharma_diagnostics)
+write_csv(dharma_summary, file.path(FIT_DIR, paste0(TAG, "_dharma_summary.csv")))
+dharma_summary
+
+top2 <- as.integer(sub("fit_skt_", "", names(sort(cmp_main$weights, decreasing = TRUE))[1:2]))
+autocorr_summary <- map_dfr(top2, dharma_autocorr)
+write_csv(autocorr_summary, file.path(FIT_DIR, paste0(TAG, "_dharma_autocorrelation_top2.csv")))
+autocorr_summary
+```
+
+# 5. Figure cache
+
+One pass over the compact fits (loaded one at a time): it stores every fit's `b_*` draws and
+the stack-weighted ensemble conditional effects, for the main set and for the appendix set.
+After that the figures read only `appendix_skt_kodiak_trawl/full_record/cache/skt_full_figure_cache.rds` (a few MB).
+
+Ensemble conditional effects work exactly as in `05_figures/main_text_ensemble_figures.Rmd`: for each
+effect, every model with stacking weight > 0 predicts on the same grid, and the draws are summed
+as `weight x prediction`. A model that lacks the covariate contributes a flat line at its weight,
+which is what "full ensemble" means. Predictions are population-level (`re_formula = NA`) and
+corrected to the station-marginal mean, `exp(sigma_station^2 / 2)`. The response is catch per
+10,000 m3 swept. The other covariates are held at their means (0 on the z-scale), water-year day
+at its mean, and the water-body type at its reference level (Distributary). Interaction panels
+draw three outflow levels, at the 10th, 50th and 90th percentiles of SKT 30-day outflow.
+```{r cache-fns}
+VOLUME_REF <- 10000
+
+z_back <- list(
+  out30_z                  = list(col = "OUT_Moving_Mean_30d", f = function(x) x * CFS_TO_CMS),
+  distance_along_channel_z = list(col = "DistanceAlongChannel", f = identity),
+  distance_m_z             = list(col = "Distance_m", f = identity),
+  secchi_z                 = list(col = "Secchi", f = identity),
+  turbidity_z              = list(col = "Turbidity", f = identity, log = TRUE),
+  temperature_z            = list(col = "Temperature", f = identity),
+  salinity_z               = list(col = "Salinity", f = identity)
+)
+# z -> original units (turbidity was z-scored on the log scale)
+z_to_orig <- function(var, z, data = skt_dat) {
+  b <- z_back[[var]]; x <- data[[b$col]]
+  if (isTRUE(b$log)) b$f(exp(z * sd(log(x)) + mean(log(x)))) else b$f(z * sd(x) + mean(x))
+}
+
+base_row <- function(data = skt_dat) {
+  tibble(out30_z = 0, distance_along_channel_z = 0, distance_m_z = 0, secchi_z = 0,
+         turbidity_z = 0, temperature_z = 0, salinity_z = 0,
+         water_year_day = mean(data$water_year_day), Volume = VOLUME_REF,
+         habitat2020 = factor(levels(data$habitat2020)[1], levels = levels(data$habitat2020)))
+}
+
+# One grid per effect. Main effects: 100 points over the observed z range.
+# Interactions "a:out30_z": a on x, out30_z at its 10/50/90th percentiles.
+build_effect_grid <- function(effect, data = skt_dat, resolution = 100) {
+  b <- base_row(data)
+  if (effect == "habitat2020") {
+    g <- b[rep(1, nlevels(data$habitat2020)), ]
+    g$habitat2020 <- factor(levels(data$habitat2020), levels = levels(data$habitat2020))
+    g$x_orig <- NA_real_; g$level <- NA_real_
+    return(g)
+  }
+  parts <- strsplit(effect, ":", fixed = TRUE)[[1]]
+  xv    <- parts[1]
+  xs    <- seq(min(data[[xv]]), max(data[[xv]]), length.out = resolution)
+  if (length(parts) == 1L) {
+    g <- b[rep(1, resolution), ]; g[[xv]] <- xs; g$level <- NA_real_
+  } else {
+    lv <- parts[2]
+    q  <- quantile(data[[lv]], c(0.1, 0.5, 0.9))
+    g  <- b[rep(1, resolution * 3), ]
+    g[[xv]] <- rep(xs, 3); g[[lv]] <- rep(q, each = resolution); g$level <- rep(q, each = resolution)
+  }
+  g$x_orig <- z_to_orig(xv, g[[xv]], data)
+  g
+}
+
+epred_marginal <- function(fit, newdata) {
+  ep <- posterior_epred(fit, newdata = newdata, re_formula = NA)
+  sd_draws <- tryCatch(as.numeric(as_draws_matrix(fit, variable = "sd_StationCode__Intercept")),
+                       error = function(e) NULL)
+  if (is.null(sd_draws)) ep else sweep(ep, 1, exp(sd_draws^2 / 2), `*`)
+}
+
+normalize_b <- function(p) {
+  raw <- sub("^b_", "", p)
+  is_int <- grepl(":", raw, fixed = TRUE)
+  raw[is_int] <- vapply(strsplit(raw[is_int], ":", fixed = TRUE),
+                        function(x) paste(sort(x), collapse = ":"), "")
+  paste0("b_", raw)
+}
+
+CE_EFFECTS <- c("out30_z", "secchi_z",
+                "distance_along_channel_z:out30_z", "distance_m_z:out30_z",
+                "habitat2020", "temperature_z", "salinity_z")
+
+build_skt_cache <- function(weights_list, effects = CE_EFFECTS, probs = c(0.05, 0.95)) {
+  all_fits <- unique(unlist(lapply(weights_list, names)))
+  grids <- setNames(lapply(effects, build_effect_grid), effects)
+  draws <- list(); acc <- setNames(vector("list", length(weights_list)), names(weights_list))
+  for (nm in all_fits) {
+    fit <- read_rds_icloud(fit_path(as.integer(sub("fit_skt_", "", nm))))
+    df  <- as_draws_df(fit)
+    bc  <- setdiff(grep("^b_", names(df), value = TRUE), "b_Intercept")
+    d   <- as.data.frame(df)[, bc, drop = FALSE]
+    if (length(bc)) names(d) <- normalize_b(bc)     # null model: no b_ terms
+    draws[[nm]] <- d
+    for (set in names(weights_list)) {
+      w <- weights_list[[set]][nm]
+      if (is.na(w) || w <= 0) next
+      for (eff in effects) {
+        pr <- w * epred_marginal(fit, grids[[eff]])
+        acc[[set]][[eff]] <- if (is.null(acc[[set]][[eff]])) pr else acc[[set]][[eff]] + pr
+      }
+    }
+    rm(fit, df); gc(verbose = FALSE)
+    message("cached ", nm)
+  }
+  ce <- lapply(acc, function(a) lapply(names(a), function(eff) {
+    m <- a[[eff]]; g <- grids[[eff]]
+    g$estimate <- apply(m, 2, median)
+    g$lower <- apply(m, 2, quantile, probs[1]); g$upper <- apply(m, 2, quantile, probs[2])
+    g$effect <- eff; g
+  }) %>% setNames(names(a)))
+  list(weights = weights_list, draws = draws, ce = ce, built = Sys.time(),
+       response = RESPONSE, volume_ref = VOLUME_REF)
+}
+```
+
+```{r build-or-load-cache}
+force_rebuild <- FALSE
+if (fits_ready && (force_rebuild || !file.exists(CACHE_PATH))) {
+  skt_cache <- build_skt_cache(list(main = cmp_main$weights, appendix = cmp_all$weights))
+  saveRDS(skt_cache, CACHE_PATH)
+} else if (file.exists(CACHE_PATH)) {
+  skt_cache <- readRDS(CACHE_PATH)
+}
+```
+
+# 6. Figures
+
+All figures are sized for PNAS: widths 8.7 or 17.8 cm, height at most 22.5 cm, Helvetica, text
+at least 7 pt, lines at least 0.25 pt. Each is saved as a PDF with embedded fonts (`cairo_pdf`),
+a 600-ppi LZW TIFF, and a PNG preview, all in `appendix_skt_kodiak_trawl/full_record/figs/`.
+```{r fig-helpers}
+CM <- 1 / 2.54
+PNAS_W <- c(single = 8.7, onehalf = 11.4, double = 17.8)
+SKT_COL <- "#009E73"      # bluish green (Okabe-Ito); TPS = #0072B2, EDSM = #D55E00
+BASE_PT <- 7
+
+theme_skt <- function(base_size = BASE_PT) {
+  theme_classic(base_size = base_size, base_family = "Helvetica") +
+    theme(axis.line = element_line(linewidth = 0.3), axis.ticks = element_line(linewidth = 0.3),
+          plot.title = element_text(size = base_size, face = "bold"),
+          strip.background = element_blank(), strip.text = element_text(size = base_size, face = "bold"))
+}
+
+# PDF: cairo_pdf embeds fonts, but cairo needs XQuartz, which this Mac lacks. Fallback: base
+# pdf() (Helvetica as an unembedded base-14 font), then Ghostscript embedding when `gs` is on
+# the PATH. Without gs a warning is raised and the 600-ppi TIFF is the submission file.
+cairo_ok <- isTRUE(tryCatch({
+  tf <- tempfile(fileext = ".pdf"); suppressWarnings(grDevices::cairo_pdf(tf)); grDevices::dev.off()
+  file.exists(tf) && file.size(tf) > 0 }, error = function(e) FALSE))
+save_pdf_embedded <- function(p, file, width_cm, height_cm) {
+  if (cairo_ok) {
+    ggsave(file, p, width = width_cm, height = height_cm, units = "cm", device = cairo_pdf)
+    return(invisible(TRUE))
+  }
+  ggsave(file, p, width = width_cm, height = height_cm, units = "cm", device = "pdf", useDingbats = FALSE)
+  gs <- Sys.which("gs")
+  if (nzchar(gs)) {
+    tmp <- tempfile(fileext = ".pdf")
+    st  <- system2(gs, c("-q", "-dNOPAUSE", "-dBATCH", "-dSAFER", "-sDEVICE=pdfwrite",
+                         "-dPDFSETTINGS=/prepress", "-dEmbedAllFonts=true", "-dSubsetFonts=true",
+                         "-o", tmp, shQuote(file)))
+    if (st == 0 && file.exists(tmp)) file.copy(tmp, file, overwrite = TRUE)
+  } else {
+    warning("No cairo and no Ghostscript: fonts NOT embedded in ", basename(file),
+            " (use the TIFF, or install ghostscript and re-run).", call. = FALSE)
+  }
+  invisible(TRUE)
+}
+
+save_pnas <- function(p, stem, width_cm, height_cm) {
+  stopifnot(width_cm %in% PNAS_W, height_cm <= 22.5)
+  f <- file.path(FIG_DIR, stem)
+  save_pdf_embedded(p, paste0(f, ".pdf"), width_cm, height_cm)
+  ggsave(paste0(f, ".tiff"), p, width = width_cm, height = height_cm, units = "cm", dpi = 600,
+         device = ragg::agg_tiff, compression = "lzw", bg = "white")
+  ggsave(paste0(f, "_preview.png"), p, width = width_cm, height = height_cm, units = "cm", dpi = 200,
+         device = ragg::agg_png, bg = "white")
+  invisible(f)
+}
+
+skt_param_labels <- c(
+  "b_out30_z"                        = "30-day outflow",
+  "b_secchi_z"                       = "Secchi depth",
+  "b_turbidity_z"                    = "Turbidity (log)",
+  "b_distance_along_channel_z"       = "Distance downstream",
+  "b_distance_along_channel_z:out30_z" = "Distance downstream\n\u00d7 outflow",
+  "b_distance_m_z"                   = "Distance off mainstem",
+  "b_distance_m_z:out30_z"           = "Distance off mainstem\n\u00d7 outflow",
+  "b_habitat2020Shoal"               = "Shoal\n(ref: distributary)",
+  "b_temperature_z"                  = "Temperature",
+  "b_salinity_z"                     = "Salinity"
+)
+skt_param_order <- names(skt_param_labels)
+```
+
+## 6a. ELPD comparison (forest + stacking weight + covariate grid)
+
+```{r fig-comparison-fn}
+COV_COLS <- c(out30_z = "Outflow", distance_along_channel_z = "Dist.\nalong",
+              distance_m_z = "Dist.\noff", `distance_along_channel_z:out30_z` = "Out \u00d7\nalong",
+              `distance_m_z:out30_z` = "Out \u00d7\noff", habitat2020 = "Water\nbody",
+              secchi_z = "Secchi", turbidity_z = "Turb.", temperature_z = "Temp.", salinity_z = "Sal.")
+
+model_terms <- function(fixef) {
+  if (!nzchar(trimws(fixef))) return(character(0))
+  t <- attr(terms(as.formula(paste("~", fixef))), "term.labels")
+  vapply(t, function(x) paste(sort(strsplit(x, ":", fixed = TRUE)[[1]]), collapse = ":"), "")
+}
+
+plot_skt_comparison <- function(cmp, title) {
+  tab <- cmp$table %>% mutate(lab = paste0("Fit ", num), lab = fct_reorder(lab, elpd_diff))
+  keys <- names(COV_COLS); keys_norm <- vapply(keys, function(k) paste(sort(strsplit(k, ":")[[1]]), collapse = ":"), "")
+  grid <- map_dfr(seq_len(nrow(tab)), function(i) {
+    tt <- model_terms(tab$fixef[i])
+    tibble(lab = tab$lab[i], cov = factor(unname(COV_COLS), levels = unname(COV_COLS)),
+           present = keys_norm %in% tt)
+  })
+  grid <- grid %>% filter(cov %in% cov[present])
+  p1 <- ggplot(tab, aes(elpd_diff, lab)) +
+    geom_vline(xintercept = 0, linetype = "dashed", linewidth = 0.3) +
+    geom_errorbar(aes(xmin = elpd_diff - se_diff, xmax = elpd_diff + se_diff), width = 0, linewidth = 0.4) +
+    geom_point(size = 1.2, colour = SKT_COL) +
+    labs(x = "\u0394ELPD vs best (PSIS-LOO, \u00b1 SE)", y = NULL, title = title) + theme_skt()
+  p2 <- ggplot(tab, aes(1, lab)) +
+    geom_tile(aes(alpha = stacking_weight), fill = SKT_COL, width = 0.9, height = 0.85) +
+    geom_text(aes(label = ifelse(stacking_weight >= 0.005, sprintf("%.2f", stacking_weight), "<0.01")),
+              size = BASE_PT / .pt, family = "Helvetica") +
+    scale_alpha_continuous(range = c(0, 0.6), guide = "none") +
+    scale_x_continuous(breaks = 1, labels = "Stacking\nweight", position = "top") +
+    labs(x = NULL, y = NULL) + theme_skt() +
+    theme(axis.text.y = element_blank(), axis.ticks = element_blank(), axis.line = element_blank())
+  p3 <- ggplot(grid, aes(cov, lab)) +
+    geom_tile(aes(fill = present), colour = "grey80", linewidth = 0.25, width = 0.9, height = 0.85) +
+    scale_fill_manual(values = c(`TRUE` = "grey25", `FALSE` = "white"), guide = "none") +
+    scale_x_discrete(position = "top") + labs(x = NULL, y = NULL) + theme_skt() +
+    theme(axis.text.y = element_blank(), axis.ticks = element_blank(), axis.line = element_blank())
+  p1 + p2 + p3 + plot_layout(widths = c(3, 0.6, 0.45 * n_distinct(grid$cov)))
+}
+```
+
+```{r fig-comparison}
+if (exists("cmp_main")) {
+  p_cmp <- plot_skt_comparison(cmp_main, paste0(RUN_LABEL, " (main set)"))
+  save_pnas(p_cmp, paste0(TAG, "_model_comparison_loo"), PNAS_W["double"], min(22.5, 2 + 0.42 * nrow(cmp_main$table)))
+  p_cmp_sal <- plot_skt_comparison(cmp_all, paste0(RUN_LABEL, " (with salinity / temperature)"))
+  save_pnas(p_cmp_sal, paste0("sal_", TAG, "_model_comparison_loo"), PNAS_W["double"], min(22.5, 2 + 0.42 * nrow(cmp_all$table)))
+  p_cmp
+}
+```
+
+## 6b. Stack-weighted coefficient forest
+
+One slab per model per covariate, shaded by that model's overall stacking weight, styled like
+the TPS/EDSM butterfly but one-sided (SKT only). Per covariate, models are kept in order of
+weight until they cover 95% of the weight among models with that term (`declutter`), and models
+below 1% overall weight are dropped (`min_weight`). The labels read `model(weight %)`. The black
+point and bar under each axis are the stack-weighted mixture of the posterior, conditional on the
+models that include the term: median, 90% and 95% intervals. The full table, including the
+unconditional version (models without the term contribute 0), is written to
+`skt_stacked_coefficients_<set>.csv`.
+```{r fig-forest-fn}
+stacked_coef_table <- function(draws, weights, n_mix = 8000, seed = 1) {
+  set.seed(seed)
+  params <- unique(unlist(lapply(draws, names)))
+  map_dfr(params, function(p) {
+    has <- names(draws)[vapply(draws, function(d) p %in% names(d), TRUE)]
+    w   <- weights[has]; w_in <- sum(w)
+    if (w_in <= 0) return(NULL)
+    take <- round(n_mix * w / w_in)
+    mix  <- unlist(map2(has, take, ~ sample(draws[[.x]][[p]], .y, replace = TRUE)))
+    # Unconditional = mixture with a point mass at 0 of weight (1 - w_in). Computed without
+    # materialising the zeros (w_in can be ~1e-9 -> billions of zeros).
+    unc_median <- if (w_in <= 0.5) 0 else median(c(mix, rep(0, round(n_mix * (1 - w_in) / w_in))))
+    tibble(param = p, weight_with_term = w_in, n_models = length(has),
+           median = median(mix), q2.5 = quantile(mix, 0.025), q5 = quantile(mix, 0.05),
+           q95 = quantile(mix, 0.95), q97.5 = quantile(mix, 0.975), p_gt0 = mean(mix > 0),
+           uncond_median = unc_median, uncond_mean = w_in * mean(mix))
+  })
+}
+
+plot_skt_forest <- function(draws, weights, labels = skt_param_labels, order = skt_param_order,
+                            declutter = 0.95, min_weight = 0.01, slab_scale = 0.85,
+                            annot_gap = NULL, x_limits = NULL, fill = SKT_COL,
+                            alpha_range = c(0.12, 0.85)) {
+  params <- unique(unlist(lapply(draws, names)))
+  params <- c(order[order %in% params], setdiff(params, order))
+  rows <- list(); ann <- list()
+  for (p in params) {
+    has <- names(draws)[vapply(draws, function(d) p %in% names(d), TRUE)]
+    w <- weights[has]; if (sum(w) <= 0) next
+    o <- order(w, decreasing = TRUE); has <- has[o]; w <- w[o]
+    keep <- seq_len(which(cumsum(w / sum(w)) >= declutter)[1]); has <- has[keep]; w <- w[keep]
+    has <- has[w >= min_weight]; w <- w[w >= min_weight]
+    if (!length(has)) next
+    for (k in seq_along(has)) {
+      x <- draws[[has[k]]][[p]]
+      dd <- density(x, n = 256, cut = 0)
+      rows[[length(rows) + 1]] <- tibble(param = p, fit = has[k], weight = w[k], x = dd$x, dens = dd$y)
+      ann[[length(ann) + 1]] <- tibble(param = p, fit = has[k], weight = w[k], med = median(x),
+                                      num = sub("fit_skt_", "", has[k]))
+    }
+  }
+  slabs <- bind_rows(rows); ann <- bind_rows(ann)
+  present <- params[params %in% slabs$param]; K <- length(present)
+  pos <- setNames(rev(seq_len(K)) - 1, present)
+  slabs <- slabs %>% group_by(param, fit) %>%
+    mutate(y = pos[param] + dens / max(dens) * slab_scale, base = pos[param]) %>% ungroup()
+  polys <- slabs %>% group_by(param, fit, weight) %>%
+    reframe(px = c(x, rev(x)), py = c(y, rev(base))) %>% mutate(grp = paste(param, fit))
+  mix <- stacked_coef_table(draws, weights) %>% filter(param %in% present) %>% mutate(base = pos[param])
+
+  xq <- quantile(slabs$x, c(0.002, 0.998))
+  x_lim <- x_limits %||% c(floor(min(xq[1], -0.5)), ceiling(max(xq[2], 0.5)))
+  max_lab <- max(table(ann$param))
+  gap <- annot_gap %||% (diff(x_lim) * 0.075)
+  ann <- ann %>% group_by(param) %>% arrange(med, .by_group = TRUE) %>%
+    mutate(lx = x_lim[2] + gap * 0.6 + (row_number() - 1) * gap,
+           lab = paste0(num, "(", ifelse(weight >= 0.01, sprintf("%.0f", 100 * weight), "<1"), ")"),
+           base = pos[param]) %>% ungroup()
+  x_full <- c(x_lim[1], x_lim[2] + gap * (max_lab + 0.6))
+
+  ggplot() +
+    geom_hline(yintercept = pos, colour = "grey75", linewidth = 0.25) +
+    geom_vline(xintercept = 0, linetype = "dashed", colour = "grey30", linewidth = 0.3) +
+    geom_polygon(data = polys, aes(px, py, group = grp, alpha = weight), fill = fill, colour = NA) +
+    geom_path(data = slabs, aes(x, y, group = paste(param, fit)), linewidth = 0.3) +
+    geom_segment(data = ann, aes(x = med, xend = med, y = base, yend = base + 0.18), linewidth = 0.5) +
+    geom_linerange(data = mix, aes(xmin = q2.5, xmax = q97.5, y = base - 0.12), linewidth = 0.3) +
+    geom_linerange(data = mix, aes(xmin = q5, xmax = q95, y = base - 0.12), linewidth = 0.9) +
+    geom_point(data = mix, aes(median, base - 0.12), size = 1.1, shape = 21, fill = "white", stroke = 0.4) +
+    geom_text(data = ann, aes(lx, base + 0.04, label = lab), angle = 90, hjust = 0,
+              size = BASE_PT / .pt, family = "Helvetica", colour = "grey20") +
+    scale_alpha_continuous(range = alpha_range, limits = c(0, max(ann$weight)), guide = "none") +
+    scale_y_continuous(breaks = pos, labels = unname(labels[present] %|% present)) +
+    scale_x_continuous(breaks = scales::breaks_pretty(5)(x_lim)) +
+    coord_cartesian(xlim = x_full, ylim = c(-0.4, K - 1 + slab_scale + 0.2), expand = FALSE, clip = "off") +
+    labs(x = "Posterior coefficient (z-score)", y = NULL) +
+    theme_skt() + theme(axis.line.y = element_blank(), axis.ticks.y = element_blank())
+}
+`%|%` <- function(a, b) ifelse(is.na(a), b, a)
+```
+
+```{r fig-forest}
+if (exists("skt_cache")) {
+  for (set in c("main", "appendix")) {
+    w <- skt_cache$weights[[set]]
+    dr <- skt_cache$draws[names(w)]
+    tab <- stacked_coef_table(dr, w)
+    write_csv(tab, file.path(FIT_DIR, sprintf(paste0(TAG, "_stacked_coefficients_%s.csv"), set)))
+    p_f <- plot_skt_forest(dr, w)
+    K <- length(unique(p_f$layers[[3]]$data$param))
+    stem <- if (set == "main") paste0(TAG, "_ensemble_forest") else paste0("sal_", TAG, "_ensemble_forest")
+    save_pnas(p_f, stem, PNAS_W["single"], min(22.5, 1.6 + 1.9 * K))
+    if (set == "main") print(p_f)
+  }
+}
+```
+
+## 6c. Stack-weighted ensemble conditional effects
+
+```{r fig-ce-fn}
+ce_x_labels <- c(
+  out30_z = "30-day outflow (m\u00b3 s\u207b\u00b9)", secchi_z = "Secchi depth (cm)",
+  turbidity_z = "Turbidity (NTU, station-filled)",
+  `distance_along_channel_z:out30_z` = "Distance downstream (m)",
+  `distance_m_z:out30_z` = "Distance off mainstem (m)", habitat2020 = "Water body type",
+  temperature_z = "Temperature (\u00b0C)", salinity_z = "Salinity (PSS-78)")
+
+plot_skt_ce <- function(ce, weights, data = skt_dat, min_term_weight = 0.01,
+                        y_lab = "Predicted catch per 10,000 m\u00b3", ncol = 2) {
+  term_w <- function(eff) {
+    tn <- paste(sort(strsplit(eff, ":", fixed = TRUE)[[1]]), collapse = ":")
+    if (eff == "habitat2020") tn <- "habitat2020"
+    sum(weights[vapply(names(weights), function(nm) {
+      tt <- model_terms(fit_defs$fixef[fit_defs$num == as.integer(sub("fit_skt_", "", nm))])
+      tn %in% tt
+    }, TRUE)])
+  }
+  effs <- names(ce)[vapply(names(ce), term_w, 0) >= min_term_weight]
+  panels <- lapply(effs, function(eff) {
+    d <- ce[[eff]]; ttl <- sprintf("%s  [weight %.2f]", sub(" \\(.*", "", ce_x_labels[[eff]]), term_w(eff))
+    if (eff == "habitat2020") {
+      p <- ggplot(d, aes(habitat2020, estimate)) +
+        geom_linerange(aes(ymin = lower, ymax = upper), linewidth = 0.5, colour = SKT_COL) +
+        geom_point(size = 1.5, colour = SKT_COL)
+    } else if (grepl(":", eff)) {
+      lev_cms <- round(z_to_orig("out30_z", d$level, data), -1)
+      d$lev   <- fct_reorder(paste(format(lev_cms, big.mark = ",", trim = TRUE), "m\u00b3 s\u207b\u00b9"), d$level)
+      p <- ggplot(d, aes(x_orig, estimate, colour = lev, fill = lev)) +
+        geom_ribbon(aes(ymin = lower, ymax = upper), alpha = 0.15, colour = NA) +
+        geom_line(linewidth = 0.5) +
+        scale_colour_manual(values = c("#56B4E9", "#E69F00", "#D55E00"), name = "Outflow") +
+        scale_fill_manual(values = c("#56B4E9", "#E69F00", "#D55E00"), name = "Outflow")
+      xv <- strsplit(eff, ":")[[1]][1]
+      p <- p + geom_rug(data = data, aes(x = z_to_orig(xv, .data[[xv]], data)), inherit.aes = FALSE,
+                        sides = "b", linewidth = 0.25, alpha = 0.3, length = unit(0.03, "npc"))
+    } else {
+      p <- ggplot(d, aes(x_orig, estimate)) +
+        geom_ribbon(aes(ymin = lower, ymax = upper), alpha = 0.25, fill = SKT_COL) +
+        geom_line(linewidth = 0.5, colour = SKT_COL) +
+        geom_rug(data = data, aes(x = z_to_orig(eff, .data[[eff]], data)), inherit.aes = FALSE,
+                 sides = "b", linewidth = 0.25, alpha = 0.3, length = unit(0.03, "npc"))
+      if (eff == "turbidity_z") p <- p + scale_x_log10()
+    }
+    p + labs(x = ce_x_labels[[eff]], y = y_lab, title = ttl) + theme_skt() +
+      theme(legend.position = if (grepl(":", eff)) "inside" else "none",
+            legend.position.inside = c(0.98, 0.98), legend.justification = c(1, 1), legend.key.size = unit(2.5, "mm"),
+            legend.title = element_text(size = BASE_PT), legend.text = element_text(size = BASE_PT),
+            legend.background = element_blank())
+  })
+  out <- wrap_plots(panels, ncol = ncol) + plot_annotation(
+    caption = "Stack-weighted ensemble; line = median, band = 90% interval; ticks = observed SKT tows.",
+    theme = theme(plot.caption = element_text(size = BASE_PT, family = "Helvetica")))
+  attr(out, "n_panels") <- length(panels)
+  out
+}
+```
+
+```{r fig-ce}
+if (exists("skt_cache")) {
+  for (set in c("main", "appendix")) {
+    p_ce <- plot_skt_ce(skt_cache$ce[[set]], skt_cache$weights[[set]])
+    n_pan <- attr(p_ce, "n_panels")
+    stem <- if (set == "main") paste0(TAG, "_ensemble_conditional_effects") else paste0("sal_", TAG, "_ensemble_conditional_effects")
+    save_pnas(p_ce, stem, PNAS_W["double"], min(22.5, 1 + 5.2 * ceiling(n_pan / 2)))
+    if (set == "main") print(p_ce)
+  }
+}
+```
+
+# 7. Optional: leave-one-station-out check (not run)
+
+Grouped 16-fold CV by station for a few top models. This asks whether the station-level terms
+(distances, water body) predict **unsampled** stations. It costs 16 refits per model (about
+30-60 min each), so it is not part of the stacking. Compare the station-level models with
+`loo_compare()` on these criteria.
+```{r logo-cv, eval=FALSE}
+logo_cv <- function(num) {
+  fit <- read_rds_icloud(fit_path(num))
+  kf  <- kfold(fit, group = "StationCode", chains = 4, iter = 3000, warmup = 2000,
+               control = list(max_treedepth = 12, adapt_delta = 0.99))
+  saveRDS(kf, file.path(FIT_DIR, sprintf("logo_skt_%d.rds", num)))
+  kf
+}
+# top <- as.integer(sub("fit_skt_", "", names(sort(cmp_main$weights, decreasing = TRUE))[1:4]))
+# logo <- setNames(lapply(top, logo_cv), paste0("fit_skt_", top)); loo_compare(logo)
+```
+
+# 8. Cod-end mesh sensitivity
+
+The cod end was 1/8-inch mesh in WY2004 (from survey 3) to WY2006, 1/4-inch otherwise. This refits
+the two most heavily weighted main models with `codend_eighth` as an extra fixed effect and
+reports its coefficient and the change in the outflow and Secchi coefficients. A clearly
+positive `codend_eighth` would mean the finer mesh retained more < 75 mm fish. Run it with
+`Rscript appendix_skt_kodiak_trawl/skt_full_run_fits.R codend` after the main fits.
+
+**Result and decision (2026-11-30).** `codend_eighth` was +1.24 [0.82, 1.66] in fit 19 and
++1.34 [0.94, 1.78] in fit 11 (about 3.5x). Adding it shrank outflow (0.66 to 0.59; 0.57 to 0.47)
+and Secchi (-0.83 to -0.71; -0.78 to -0.63), but both stayed clearly non-zero. The mesh period
+spans only three consecutive years, including the very large WY2004 year class, so the flag
+cannot separate a gear effect from a year-class effect and most likely double-counts the year
+class. The main fits therefore keep WY2004-2006 without the flag; this refit is reported as a
+sensitivity analysis only.
+
+```{r codend-sensitivity, eval=FALSE}
+codend_sensitivity <- function(nums) {
+  map_dfr(nums, function(num) {
+    fixef <- fit_defs$fixef[fit_defs$num == num]
+    f_path <- file.path(FIT_DIR, sprintf("fit_skt_%d_codend.rds", num))
+    if (!file.exists(f_path)) {
+      fit <- brm(build_skt_formula(paste(fixef, "+ codend_eighth")), family = negbinomial(link = "log"),
+                 data = skt_dat, prior = catch_priors, iter = 3000, warmup = 2000, chains = 4,
+                 control = list(max_treedepth = 12, adapt_delta = 0.99), seed = 4026 + num, refresh = 0)
+      saveRDS(fit, f_path, compress = "xz")
+    } else fit <- read_rds_icloud(f_path)
+    base <- read_rds_icloud(fit_path(num))
+    summ <- function(m, tag) as_draws_df(m) %>% as_tibble() %>%
+      select(any_of(c("b_codend_eighthTRUE", "b_out30_z", "b_secchi_z"))) %>%
+      pivot_longer(everything(), names_to = "param") %>% group_by(param) %>%
+      summarise(median = median(value), q5 = quantile(value, 0.05), q95 = quantile(value, 0.95),
+                p_gt0 = mean(value > 0), .groups = "drop") %>% mutate(fit = num, model = tag)
+    bind_rows(summ(base, "base"), summ(fit, "+ codend_eighth"))
+  })
+}
+top2 <- as.integer(sub("fit_skt_", "", names(sort(cmp_main$weights, decreasing = TRUE))[1:2]))
+codend_tab <- codend_sensitivity(top2)
+write_csv(codend_tab, file.path(FIT_DIR, paste0(TAG, "_codend_sensitivity.csv")))
+codend_tab
+```
