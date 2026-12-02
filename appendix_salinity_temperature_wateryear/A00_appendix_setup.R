@@ -34,7 +34,7 @@ FIT_TPS    <- "fits_tps_wq_Vfix"
 FIT_EDSM   <- "fits_edsm_countfix"
 
 # Data
-EDSM_SALFIX <- "data/tow_12_6_edsm_wq_salfix_countfix.csv"   # corrected EDSM salinity (A02) + corrected counts
+EDSM_SALFIX <- "data/tow_12_6_edsm_wq_salfix_v7.4.csv"   # corrected EDSM salinity (A02) + corrected counts
 WEB         <- "data/web_downloads"                 # 00_data/00_download_web_data.R
 DERIVED     <- "data/derived_appendix"              # intermediate tables built here
 

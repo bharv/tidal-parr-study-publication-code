@@ -33,12 +33,12 @@
 #        functions in `helpers`, the pull itself in `compute`). Nothing to do here.
 #
 # NOT downloaded by code (supplied by the survey programs, see README):
-#   data/All_Surveys_Combined_v7.3_countfix.csv  -- tow-level TPS + EDSM (+ SKT)
+#   data/All_Surveys_Combined_v7.4.csv  -- tow-level TPS + EDSM (+ SKT)
 #        catch/effort/water quality, with OUT_Moving_Mean_30d (30-d trailing mean
 #        of the DAYFLOW/DTO Delta outflow) attached per tow. Corrected release:
 #        supersedes All_Surveys_Combined_v7.3.csv, whose fish-count columns
 #        counted fork-length rows instead of fish (see README);
-#   data/tow_12_6_edsm_wq_nona_countfix.csv, data/tow_12_6_edsm_wq_salfix_countfix.csv
+#   data/tow_12_6_edsm_wq_nona_v7.4.csv, data/tow_12_6_edsm_wq_salfix_v7.4.csv
 #        -- the corrected EDSM model frames;
 #   data/TPSCatchWithCSLength.csv, data/EDSM_KDTR.csv -- fish-level lengths;
 #   data/Tidal_Parr_Complete_tides.csv, data/station_code_timestamp.csv,

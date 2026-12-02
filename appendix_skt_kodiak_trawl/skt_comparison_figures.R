@@ -216,7 +216,9 @@ to_brms_ce <- function(ce) {
       cbind(effect1__ = factor(as.character(d$habitat2020)), base)
     } else if (grepl(":", eff, fixed = TRUE)) {
       xv <- strsplit(eff, ":", fixed = TRUE)[[1]][1]
-      cbind(effect1__ = d[[xv]], effect2__ = d$level, base)
+      # factor, highest outflow first: brms' order in the TPS/EDSM figure (blue = high outflow)
+      cbind(effect1__ = d[[xv]],
+            effect2__ = factor(d$level, levels = sort(unique(d$level), decreasing = TRUE)), base)
     } else {
       cbind(effect1__ = d[[eff]], base)
     }
@@ -259,8 +261,11 @@ for (set in c("main", "appendix")) {
   }
   ce_fig <- combined_cond_effects_plot_cached(
     tps_result = ce_wy, edsm_result = ce_full,
-    wide_y_params = c("b_out30_z", "b_distance_along_channel_z:out30_z", "b_distance_m_z:out30_z"),
+    # same axis grouping and fixed limits as the TPS/EDSM figure (CE_SHARED_Y_LIMITS, defined
+    # in the notebook's ccep-cached chunk), so the panels can be read against each other
+    wide_y_params = "b_out30_z",
     narrow_y_params = NULL,
+    y_limits_wide = CE_SHARED_Y_LIMITS$wide, y_limits_narrow = CE_SHARED_Y_LIMITS$narrow,
     param_labels = xl,
     y_axis_label = "Predicted CPUE (catch per 10,000 m³)",
     tps_title = paste("SKT", RUNS$wy$label), edsm_title = paste("SKT", RUNS$full$label),

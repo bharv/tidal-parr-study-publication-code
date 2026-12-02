@@ -12,7 +12,7 @@ output:
 > WY2017–2021, December–June) from the count-corrected combined tow file, and cross-checks every
 > EDSM and SKT tow against the fish-level sources.
 >
-> **Input.** `data/All_Surveys_Combined_v7.3_countfix.csv` (corrected survey compilation),
+> **Input.** `data/All_Surveys_Combined_v7.4.csv` (corrected survey compilation),
 > `data/EDSM_KDTR.csv`, `appendix_skt_kodiak_trawl/data/csv_export/` (SKT database export),
 > `appendix_skt_kodiak_trawl/data/skt_tow_model_data.csv` (SKT station list).
 > **Output.** `output_figs/pub_table_tows_all_v7.3_countfix_skt.csv` (full survey record) and
@@ -34,7 +34,7 @@ find_repo_root <- function(path = getwd()) {
 knitr::opts_knit$set(root.dir = find_repo_root())
 ```
 Rebuilds the survey x water-year effort/catch table from the **count-corrected**
-`data/All_Surveys_Combined_v7.3_countfix.csv` and adds the **SKT** rows the earlier
+`data/All_Surveys_Combined_v7.4.csv` and adds the **SKT** rows the earlier
 table (`output_figs/pub_table_tows_all_v7.3_rebuild.csv`) lacked.
 
 Why the cross-checks below: the superseded release `All_Surveys_Combined_v7.3.csv` built the
@@ -53,7 +53,7 @@ library(tidyverse)
 ```
 
 ```{r load}
-all_surveys <- read.csv("data/All_Surveys_Combined_v7.3_countfix.csv",
+all_surveys <- read.csv("data/All_Surveys_Combined_v7.4.csv",
                         stringsAsFactors = FALSE, check.names = FALSE)
 names(all_surveys)[1] <- "Survey"      # UTF-8 BOM guard
 
@@ -325,7 +325,7 @@ main-text model set (appendix fits are not included):
 |---|---|---|
 | TPS landscape | `data/tow_12_6_tps_nona.csv` | `n_l_75` |
 | TPS water quality | `data/tow_12_6_tps_wq_nona.csv` | `n_l_75` |
-| EDSM | `data/tow_12_6_edsm_wq_nona_countfix.csv` | `n_l_75` (count-corrected) |
+| EDSM | `data/tow_12_6_edsm_wq_nona_v7.4.csv` | `n_l_75` (count-corrected) |
 | SKT | `appendix_skt_kodiak_trawl/wy2017_2021_db/data/skt_wy1721db_tow_model_data.csv` | `y` (= `n_l_75` from the SKT database) |
 
 `Tows (full record)` and `Catch < 75mm (full record)` repeat the matching rows of the table
@@ -339,7 +339,7 @@ model_sets <- tibble::tribble(
   ~model_set,          ~Survey, ~path,                                                                ~response,
   "TPS landscape",     "TPS",   "data/tow_12_6_tps_nona.csv",                                         "n_l_75",
   "TPS water quality", "TPS",   "data/tow_12_6_tps_wq_nona.csv",                                      "n_l_75",
-  "EDSM",              "EDSM",  "data/tow_12_6_edsm_wq_nona_countfix.csv",                            "n_l_75",
+  "EDSM",              "EDSM",  "data/tow_12_6_edsm_wq_nona_v7.4.csv",                            "n_l_75",
   "SKT",               "SKT",   "appendix_skt_kodiak_trawl/wy2017_2021_db/data/skt_wy1721db_tow_model_data.csv",   "y")
 
 summarise_model <- function(d) {

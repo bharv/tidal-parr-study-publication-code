@@ -13,7 +13,7 @@ output:
 > cross-validation on a single, cached station partition so every model is compared on
 > identical folds.
 >
-> **Inputs.** `data/tow_12_6_edsm_wq_nona_countfix.csv` (count-corrected response); the cached fold vector
+> **Inputs.** `data/tow_12_6_edsm_wq_nona_v7.4.csv` (count-corrected response); the cached fold vector
 > `fits_edsm_countfix/kfold5_station_folds.rds` (rebuilt from a completed fit if absent).
 >
 > **Outputs.** `fits_edsm_countfix/fit_edsm_<N>.rds`, `fits_edsm_countfix/edsm_fits_countfix_output.txt`,
@@ -61,7 +61,7 @@ options(mc.cores = parallel::detectCores())
 Load the EDSM model dataset (4,241 tows; built by `00_data/01_build_model_datasets.Rmd`).
 ```{r load-data}
 # Count-corrected frame (n_l_75 total 343; see 00_data/01_build_model_datasets.Rmd).
-tow_12_6_edsm_wq_nona <- read_csv("data/tow_12_6_edsm_wq_nona_countfix.csv")
+tow_12_6_edsm_wq_nona <- read_csv("data/tow_12_6_edsm_wq_nona_v7.4.csv")
 stopifnot(nrow(tow_12_6_edsm_wq_nona) == 4241, sum(tow_12_6_edsm_wq_nona$n_l_75) == 343)
 ```
 

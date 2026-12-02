@@ -41,13 +41,13 @@ chunks in order. Takes a few seconds.
   The 30-day trailing mean of this series exactly reproduces the models'
   `OUT_Moving_Mean_30d` covariate. The file is downloaded automatically if it is missing.
 * **Catch:** the tows used in the fits, `data/tow_12_6_tps_nona.csv` (TPS landscape
-  models) and `data/tow_12_6_edsm_wq_nona_countfix.csv` (EDSM models, count-corrected; catch
+  models) and `data/tow_12_6_edsm_wq_nona_v7.4.csv` (EDSM models, count-corrected; catch
   columns are identical in `_salfix_countfix`). These exclude tows with missing covariates, so they hold 134 of the 135
   TPS fish and 423 of the 429 EDSM fish caught from Dec to Jun of WY2017-2021 in
-  `All_Surveys_Combined_v7.3_countfix.csv`.
+  `All_Surveys_Combined_v7.4.csv`.
 * **Fork-length split, measured fish only:** `n_l_75` counts *measured* fish < 75 mm.
   Measured fish ≥ 75 mm = `N_Meas - n_l_75`, where `N_Meas` comes from
-  `All_Surveys_Combined_v7.3_countfix.csv` joined tow by tow (TPS: date + station; EDSM:
+  `All_Surveys_Combined_v7.4.csv` joined tow by tow (TPS: date + station; EDSM:
   date + station + tow number; every tow matches exactly once, and the join checks
   that catch and `n_l_75` agree). **EDSM count correction:** the original compiled file
   (`All_Surveys_Combined_v7.3.csv`) counted EDSM fork-length ROWS rather than fish
@@ -77,7 +77,7 @@ chunks in order. Takes a few seconds.
   (`OrganismCode == 9`). **Not** the compiled table: in the original `All_Surveys_Combined_v7.3.csv` the
   SKT `N_Meas` and `n_l_75` count distinct fork lengths per tow, so fish of the same length
   in a tow were dropped (390 of 517 fish measured there, 78 < 75 mm, vs all 532 measured, 139 < 75 mm,
-  in the database; the database also has 14 more tows). The `_countfix` file now carries
+  in the database; the database also has 14 more tows). The corrected v7.4 file now carries
   database-corrected SKT columns except on 19 multi-tow station-dates, but the database
   remains the source here.
   SKT samples about monthly, Dec-May, with a Kodiak trawl. Measured fish only.
@@ -151,7 +151,7 @@ flow <- read_csv(dayflow_file, show_col_types = FALSE) %>%
 ## Catch (TPS/EDSM model datasets + SKT, measured fish only)
 
 ```{r catch}
-n_meas <- read_csv("data/All_Surveys_Combined_v7.3_countfix.csv", show_col_types = FALSE,
+n_meas <- read_csv("data/All_Surveys_Combined_v7.4.csv", show_col_types = FALSE,
                    guess_max = 1e5) %>%
   filter(Survey %in% c("TPS", "EDSM")) %>%
   transmute(Survey, SampleDate, StationCode, TowNumber,
@@ -160,7 +160,7 @@ n_meas <- read_csv("data/All_Surveys_Combined_v7.3_countfix.csv", show_col_types
 
 # EDSM measured fish by size class from the EDI Kodiak table (edi.415): one row per
 # fork length with a Count of fish (FL 0 / NA = unmeasured). The ORIGINAL combined file's
-# EDSM N_Meas / n_l_75 counted length ROWS, not fish; the _countfix file is corrected, and
+# EDSM N_Meas / n_l_75 counted length ROWS, not fish; the v7.4 file is corrected, and
 # the KDTR tally below is kept as a tow-by-tow cross-check (it must now agree exactly).
 kdtr <- read_csv("data/EDSM_KDTR.csv", show_col_types = FALSE, guess_max = 1e6) %>%
   filter(CommonName == "Chinook Salmon") %>%
@@ -229,7 +229,7 @@ skt_catch <- skt %>%
   mutate(survey = "SKT")
 
 catch <- bind_rows(read_catch("data/tow_12_6_tps_nona.csv",     "TPS"),
-                   read_catch("data/tow_12_6_edsm_wq_nona_countfix.csv", "EDSM"),
+                   read_catch("data/tow_12_6_edsm_wq_nona_v7.4.csv", "EDSM"),
                    skt_catch) %>%
   filter(water_year %in% years)
 stopifnot(max(c(catch$small, catch$large)) <= catch_max)
@@ -246,7 +246,7 @@ catch %>% group_by(survey) %>%
 The EDSM strip combines the Kodiak trawl tows used in the EDSM models with EDSM 20-mm net
 tows inside the tidal parr study area (`data/EDSM_20mm.csv`, EDI package edi.415
 revision 13). A 20-mm tow is in the study area if it falls inside the convex hull of the
-TPS, EDSM and SKT tow locations in `All_Surveys_Combined_v7.3_countfix.csv` (one hull per
+TPS, EDSM and SKT tow locations in `All_Surveys_Combined_v7.4.csv` (one hull per
 `Region2020` region), computed in UTM 10N. 20-mm tows are the distinct station + date +
 sample time + tow number (tow numbers repeat within a day at some paired-depth stations).
 Only measured 20-mm fish are plotted, as for the other surveys.
@@ -255,7 +255,7 @@ Only measured 20-mm fish are plotted, as for the other surveys.
 library(sf)
 
 # Study-area outline: one convex hull per Region2020 region, from all study-area tows.
-study_hulls <- read_csv("data/All_Surveys_Combined_v7.3_countfix.csv", show_col_types = FALSE,
+study_hulls <- read_csv("data/All_Surveys_Combined_v7.4.csv", show_col_types = FALSE,
                         guess_max = 1e5) %>%
   filter(Survey %in% c("TPS", "EDSM", "SKT")) %>%
   st_as_sf(coords = c("Station_Longitude", "Station_Latitude"), crs = 4326) %>%
@@ -301,7 +301,7 @@ catch <- bind_rows(catch, e20_catch) %>%
 stopifnot(max(c(catch$small, catch$large)) <= catch_max)
 
 # The EDSM bar marks Apr-May, when no Kodiak trawl was fished (see data notes).
-kodiak_months <- read_csv("data/tow_12_6_edsm_wq_nona_countfix.csv", show_col_types = FALSE,
+kodiak_months <- read_csv("data/tow_12_6_edsm_wq_nona_v7.4.csv", show_col_types = FALSE,
                           name_repair = "unique_quiet") %>%
   mutate(m = as.integer(format(as.Date(SampleDate, "%m/%d/%Y"), "%m"))) %>% pull(m)
 stopifnot(!any(kodiak_months %in% 4:5))

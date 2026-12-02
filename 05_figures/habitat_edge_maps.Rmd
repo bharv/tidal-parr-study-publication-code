@@ -8,12 +8,13 @@ output:
 
 > **Pipeline step 05 — maps.**
 >
-> **Purpose.** The edge-type map (one panel per TPS edge class) and the TPS/EDSM water-body map,
+> **Purpose.** The edge-type map (one panel per TPS edge class) and the TPS/EDSM/SKT water-body map,
 > drawn on a TIGERweb vector water basemap (downloaded and cached on first run; see also
 > `00_data/00_download_web_data.R`).
 >
-> **Inputs.** `data/tow_12_6_tps_wq_nona.csv`, `data/tow_12_6_edsm_wq_nona_countfix.csv`,
-> `data/All_Surveys_Combined_v7.3_countfix.csv` (Rip Rap reference tows only),
+> **Inputs.** `data/tow_12_6_tps_wq_nona.csv`, `data/tow_12_6_edsm_wq_nona_v7.4.csv`,
+> `data/All_Surveys_Combined_v7.4.csv` (Rip Rap reference tows only),
+> `appendix_skt_kodiak_trawl/wy2017_2021_db/data/skt_wy1721db_tow_model_data.csv` (SKT stations),
 > `data/spatial/delta_hydro_tiger.rds`.
 > **Outputs.** `output_figs/TPS_edge_type_map.*`, `output_figs/TPS_EDSM_waterbody_map.*`.
 
@@ -33,18 +34,19 @@ find_repo_root <- function(path = getwd()) {
 knitr::opts_knit$set(root.dir = find_repo_root())
 ```
 Two journal-format figures built from the modelled tow data
-(`data/tow_12_6_tps_wq_nona.csv`, `data/tow_12_6_edsm_wq_nona_countfix.csv`):
+(`data/tow_12_6_tps_wq_nona.csv`, `data/tow_12_6_edsm_wq_nona_v7.4.csv`):
 
 * **`TPS_edge_type_map.*`** — 174 mm wide, six faceted panels (one per edge type),
   8 pt type throughout, in-panel corner labels, hairline black dividers.
-* **`TPS_EDSM_waterbody_map.*`** — 84 mm wide, TPS over EDSM, shared extent,
-  single shared legend inside the bottom panel.
+* **`TPS_EDSM_waterbody_map.*`** — 84 mm wide, TPS over EDSM over SKT (Spring Kodiak
+  Trawl, the 16 fixed stations of the SKT catch models), shared extent, each panel with its
+  own legend and counts.
 
 Both are sized so the panels fill the stated width exactly: the figure height is
 derived from the map's own aspect ratio, so there are no white letterbox bands
 on the sides.
 
-Rip Rap tows come from `data/All_Surveys_Combined_v7.3_countfix.csv` rather than the model
+Rip Rap tows come from `data/All_Surveys_Combined_v7.4.csv` rather than the model
 data — all 8 were dropped when the modelling dataset was built (none of their
 station codes or coordinates appear in `tow_12_6_tps_wq_nona.csv`). They are
 mapped in the last panel for reference only; note this in the figure caption.
@@ -131,11 +133,21 @@ tps <- read_csv("data/tow_12_6_tps_wq_nona.csv", show_col_types = FALSE) %>%
                        "Open Shoal"          = "Shoal",
                        "Emergent Vegitation" = "Emergent Vegetation"))
 
-edsm <- read_csv("data/tow_12_6_edsm_wq_nona_countfix.csv", show_col_types = FALSE) %>%
+edsm <- read_csv("data/tow_12_6_edsm_wq_nona_v7.4.csv", show_col_types = FALSE) %>%
+  mutate(waterbody = recode_wb(habitat2020))
+
+# SKT: the model dataset of the main SKT catch models (WY2017-2021, database counts; 430 tows
+# at 16 fixed stations). skt_analysis/ in the working project, appendix_skt_kodiak_trawl/ in
+# the submission repository.
+SKT_MODEL_CSV <- c("skt_analysis/wy2017_2021_db/data/skt_wy1721db_tow_model_data.csv",
+                   "appendix_skt_kodiak_trawl/wy2017_2021_db/data/skt_wy1721db_tow_model_data.csv")
+SKT_MODEL_CSV <- SKT_MODEL_CSV[file.exists(SKT_MODEL_CSV)][1]
+stopifnot(!is.na(SKT_MODEL_CSV))
+skt <- read_csv(SKT_MODEL_CSV, show_col_types = FALSE, col_types = cols(StationCode = "c")) %>%
   mutate(waterbody = recode_wb(habitat2020))
 
 # Rip Rap: not in the model dataset, pulled from the full survey compilation.
-riprap <- read_csv("data/All_Surveys_Combined_v7.3_countfix.csv",
+riprap <- read_csv("data/All_Surveys_Combined_v7.4.csv",
                    show_col_types = FALSE, guess_max = 50000) %>%
   filter(Survey == "TPS", Edge_Type == "Riprap") %>%
   transmute(Station_Latitude, Station_Longitude, edge = "Rip Rap") %>%
@@ -162,9 +174,16 @@ edsm_wb_sf <- edsm %>%
   distinct(StationCode, Station_Latitude, Station_Longitude, waterbody) %>%
   as_pts()
 
+# SKT samples 16 fixed stations (~27 tows each), so, like EDSM, one marker per station.
+skt_wb_sf <- skt %>%
+  distinct(StationCode, Station_Latitude, Station_Longitude, waterbody) %>%
+  as_pts()
+stopifnot(nrow(skt_wb_sf) == 16, !anyDuplicated(skt_wb_sf$StationCode))
+
 count(st_drop_geometry(tps_edge_sf), edge,      sort = TRUE)
 count(st_drop_geometry(tps_wb_sf),   waterbody, sort = TRUE)
 count(st_drop_geometry(edsm_wb_sf),  waterbody, sort = TRUE)
+count(st_drop_geometry(skt_wb_sf),   waterbody, sort = TRUE)
 ```
 
 ```{r geometry-helpers}
@@ -262,10 +281,10 @@ ggsave("output_figs/TPS_edge_type_map_preview.png", p_edge,
 cat(sprintf("edge figure: %.1f x %.1f mm\n", W_EDGE * 25.4, H_EDGE * 25.4))
 ```
 
-## Water body type — TPS over EDSM, 84 mm
+## Water body type — TPS over EDSM over SKT, 84 mm
 
 Each panel carries its own legend with its own `n`, so the counts are
-unambiguous. Both panels share one extent, extended south by `LEG_CLEAR` mm so
+unambiguous. All three panels share one extent, extended south by `LEG_CLEAR` mm so
 each legend sits below the southernmost point rather than over it. The legend
 width was measured off the built grob (`guide-box-inside`) rather than guessed:
 the full `Name (n = ###)` form is 80.7 mm for TPS and 77.5 mm for EDSM, so it
@@ -274,6 +293,8 @@ clears 84 mm on one row.
 `n` is the number of sampling locations plotted. TPS station codes are unique per
 tow-year, so a TPS marker is one tow; EDSM revisits stations, so an EDSM marker
 is one station (4,241 EDSM tows at 1,005 stations) — worth stating in the caption.
+SKT samples 16 fixed stations (430 tows, WY2017-2021), so an SKT marker is also one station;
+none of the 16 is a terminal channel, so the SKT legend reads `Terminal (n = 0)`.
 
 ```{r waterbody-stack, message=FALSE, warning=FALSE}
 W_WB      <- 84 / 25.4
@@ -286,11 +307,11 @@ short_wb <- c("Shoal" = "Shoal",
               "Distributary Channel" = "Distributary",
               "Terminal Channel"     = "Terminal")
 
-bb_t <- st_bbox(tps_wb_sf); bb_e <- st_bbox(edsm_wb_sf)
-XLIM <- c(min(bb_t["xmin"], bb_e["xmin"]) - 0.015,
-          max(bb_t["xmax"], bb_e["xmax"]) + 0.015)
-YMAX <- max(bb_t["ymax"], bb_e["ymax"]) + 0.015
-YMIN <- min(bb_t["ymin"], bb_e["ymin"])
+bb_t <- st_bbox(tps_wb_sf); bb_e <- st_bbox(edsm_wb_sf); bb_s <- st_bbox(skt_wb_sf)
+XLIM <- c(min(bb_t["xmin"], bb_e["xmin"], bb_s["xmin"]) - 0.015,
+          max(bb_t["xmax"], bb_e["xmax"], bb_s["xmax"]) + 0.015)
+YMAX <- max(bb_t["ymax"], bb_e["ymax"], bb_s["ymax"]) + 0.015
+YMIN <- min(bb_t["ymin"], bb_e["ymin"], bb_s["ymin"])
 
 # Degrees of latitude per inch of panel depends only on the shared x extent, so
 # mm of legend clearance converts to degrees before the panel height is known.
@@ -298,7 +319,8 @@ DEG_PER_IN <- diff(XLIM) * cos(mean(c(YMIN, YMAX)) * pi / 180) / W_WB
 
 ext_wb <- list(xlim = unname(XLIM),
                ylim = unname(c(YMIN - (LEG_CLEAR / 25.4) * DEG_PER_IN, YMAX)))
-H_WB   <- W_WB * map_aspect(ext_wb) * 2
+N_WB   <- 3                                   # stacked panels: TPS, EDSM, SKT
+H_WB   <- W_WB * map_aspect(ext_wb) * N_WB
 
 STROKE      <- 0.14
 EMPH_STROKE <- 0.30
@@ -312,8 +334,9 @@ wb_panel <- function(sfobj, label, size_range = c(0.55, 0.95),
   sizes  <- setNames(seq(size_range[1], size_range[2], length.out = length(lv)), lv)
   if (!is.null(emph) && emph %in% lv) sizes[emph] <- emph_size
 
-  # Per-panel legend labels, so each n belongs to the map above it.
-  n_here <- table(recode(v, !!!short_wb))
+  # Per-panel legend labels, so each n belongs to the map above it. Levels absent from a
+  # survey (SKT has no terminal channel) are listed with n = 0, not dropped.
+  n_here <- table(factor(recode(v, !!!short_wb), levels = wb_levels))
   labs   <- setNames(sprintf("%s (n = %d)", wb_levels, n_here[wb_levels]), wb_levels)
 
   p <- ggplot() + basemap_layer()
@@ -323,10 +346,14 @@ wb_panel <- function(sfobj, label, size_range = c(0.55, 0.95),
     d <- sfobj[v == l, ]
     if (identical(l, emph)) {
       p <- p + geom_sf(data = d, aes(fill = short_wb[waterbody]), shape = 21,
-                       colour = "white", size = sizes[[l]], stroke = EMPH_STROKE)
+                       colour = "white", size = sizes[[l]], stroke = EMPH_STROKE,
+                       show.legend = "point")
     } else {
+      # show.legend = "point": draw a key for EVERY level, including one absent from this
+      # survey (SKT has no terminal channel), so all three panels carry the same legend.
       p <- p + geom_sf(data = d, aes(fill = short_wb[waterbody]), shape = 21,
-                       colour = pal_stroke[[l]], size = sizes[[l]], stroke = STROKE)
+                       colour = pal_stroke[[l]], size = sizes[[l]], stroke = STROKE,
+                       show.legend = "point")
     }
   }
 
@@ -356,7 +383,8 @@ wb_panel <- function(sfobj, label, size_range = c(0.55, 0.95),
     )
 }
 
-p_wb <- wb_panel(tps_wb_sf, "TPS") / wb_panel(edsm_wb_sf, "EDSM") + NO_MARGIN
+p_wb <- wb_panel(tps_wb_sf, "TPS") / wb_panel(edsm_wb_sf, "EDSM") /
+  wb_panel(skt_wb_sf, "SKT") + NO_MARGIN
 print(p_wb)
 
 ggsave("output_figs/TPS_EDSM_waterbody_map.pdf",  p_wb, width = W_WB, height = H_WB)

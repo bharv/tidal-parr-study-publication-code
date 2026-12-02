@@ -12,7 +12,7 @@ output:
 > measured fork length once the model covariates are accounted for, on the subset of tows where
 > both gears were fished, and produces the gear-comparison figures.
 >
-> **Inputs.** `data/tow_12_6_tps_wq_nona.csv`, `data/tow_12_6_edsm_wq_nona_countfix.csv`,
+> **Inputs.** `data/tow_12_6_tps_wq_nona.csv`, `data/tow_12_6_edsm_wq_nona_v7.4.csv`,
 > `data/tps_forklength_data.csv`.
 >
 > **Outputs.** fits in `fits_gear_compare/`; figures `output_figs/gear_*`.

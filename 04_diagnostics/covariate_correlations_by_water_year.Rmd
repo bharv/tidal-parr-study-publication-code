@@ -12,7 +12,7 @@ output:
 > significance stars above, histograms on the diagonal) for every z-scored covariate, one figure
 > per survey x water year, at 174 mm with an 8 pt floor on every label.
 >
-> **Inputs.** `data/tow_12_6_tps_wq_nona.csv`, `data/tow_12_6_edsm_wq_nona_countfix.csv`.
+> **Inputs.** `data/tow_12_6_tps_wq_nona.csv`, `data/tow_12_6_edsm_wq_nona_v7.4.csv`.
 > **Outputs.** `output_figs/corr_tps_WY<year>.{pdf,tiff,png}`, `output_figs/corr_edsm_WY<year>.{pdf,tiff,png}`.
 >
 > (Moved verbatim from section 7 of `03_tps_forklength_models/gear_check_mamou_vs_otter.Rmd`.)
@@ -60,7 +60,7 @@ effect is kept, it just scales upward from 8 pt instead of downward.
 
 ```{r corr-setup, message=FALSE}
 tps_wq  <- read.csv("data/tow_12_6_tps_wq_nona.csv")
-edsm_wq <- read.csv("data/tow_12_6_edsm_wq_nona_countfix.csv")
+edsm_wq <- read.csv("data/tow_12_6_edsm_wq_nona_v7.4.csv")
 
 # every z-scored covariate present, plus day of water year
 covar_cols <- function(df) {

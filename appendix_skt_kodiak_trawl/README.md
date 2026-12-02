@@ -12,7 +12,7 @@ Existing fits are never overwritten (a fit is skipped when its LOO sidecar exist
 | file | what it does |
 |---|---|
 | `skt_appendix_writeup.Rmd` | **the appendix text** (knits to Word): both database runs side by side, full-record summary table (Table S1), model comparison, ensemble coefficients, diagnostics, cod-end and salinity notes. Reads only the saved tables and figures, no fits |
-| `skt_catch_models.Rmd` | WY2017–2021 (the TPS/EDSM years), counts from `data/All_Surveys_Combined_v7.3_countfix.csv` (**superseded** by the database run; see note 1) |
+| `skt_catch_models.Rmd` | WY2017–2021 (the TPS/EDSM years), counts from `data/All_Surveys_Combined_v7.4.csv` (**superseded** by the database run; see note 1) |
 | `skt_run_fits.R` | command-line runner for that notebook: `[nums\|post]` |
 | `skt_00_download_turbidity.R` | CDEC + USGS sonde turbidity → daily station table (documentation only; turbidity is not in the models) |
 | `skt_full_record_appendix.Rmd` | the SKT database analysis. Two runs, chosen by `SKT_RUN`: `full` (WY2002–2023) and `wy2017_2021` (WY2017–2021 refit from database counts) |
@@ -37,7 +37,7 @@ Outputs go to `full_record/`, `wy2017_2021_db/` (database runs) and `data/`, `fi
 |---|---|---|
 | CDFW Spring Kodiak Trawl database (Oct 2024 release) | `data/SKT.accdb` + `data/SKT_Metadata.pdf`, `data/SKT Data File Format.pdf` | every tow, catch and fork length, WY2002–2023. Read with `mdbtools` and exported to `data/csv_export/` (tblSample, tblCatch, tblFishInfo, StationsSKT, tblOrganismCodes) |
 | CA DWR Dayflow (1997–2025) | `data/web_downloads/dayflow/dayflow-results-1997-2025.csv` (repo `data/`) | 30-day outflow: trailing 30-day mean of Net Delta Outflow Index `OUT`, sample day included |
-| combined survey file | `data/All_Surveys_Combined_v7.3_countfix.csv` (repo `data/`) | station constants (coordinates, distances downstream / off main stem, habitat); WY2017–2021 counts for `skt_catch_models.Rmd` (from `_countfix`) |
+| combined survey file | `data/All_Surveys_Combined_v7.4.csv` (repo `data/`) | station constants (coordinates, distances downstream / off main stem, habitat); WY2017–2021 counts for `skt_catch_models.Rmd` (from `_countfix`) |
 | CDEC + USGS sondes | `data/skt_turbidity_*.csv` (from `skt_00_download_turbidity.R`) | turbidity fill, documentation only |
 
 The SKT source files live in this folder's `data/` and, like all data, are not committed (the
@@ -69,7 +69,7 @@ repository is code-only).
    `round(catch × n_l_75 / N_Meas)` reproduces the database count exactly on all 416 tows, and the
    raw combined-file count differs on 4 tows that hold the whole 61-fish shortfall; the database
    adds 14 tows missing from the combined file (15 Chinook, none < 75 mm). The project's
-   `All_Surveys_Combined_v7.3_countfix.csv` (the corrected release) carries corrected
+   `All_Surveys_Combined_v7.4.csv` (the corrected release) carries corrected
    SKT columns, so `skt_catch_models.Rmd` reads it.
 2. **Cod-end mesh.** The cod end was 1/8-inch from midway through survey 3 of WY2004 to WY2006
    (1/4-inch otherwise; SKT metadata). The flag `codend_eighth` is in the dataset. In the top two

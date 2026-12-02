@@ -14,7 +14,7 @@ output:
 >
 > **How it stays fast.** A guarded chunk (`build-or-load-cache`) streams every fit once
 > (load → extract the posterior `b_*` draws, the predictive criterion and the ensemble
-> conditional-effects grid → free) into `cache/fast_figure_cache_kfold_countfix.rds`. After that every
+> conditional-effects grid → free) into `cache/fast_figure_cache_kfold_countfix_per10k.rds`. After that every
 > render reads only the cache (~1 min). Set `force_rebuild <- TRUE` in `setup` after refitting.
 >
 > **Inputs.** fits from steps 01–03 (cache build only); model CSVs for back-transforming z-scores.
@@ -45,7 +45,7 @@ five figures and never re-reads whole brms fits on a normal render.
 
 A one-time guarded chunk streams every fit **one at a time** (load → extract the
 small pieces → free), and saves the small bits each figure needs to
-`cache/fast_figure_cache_kfold_countfix.rds`:
+`cache/fast_figure_cache_kfold_countfix_per10k.rds`:
 
   • per-fit `b_*` posterior draws + predictive criteria (for the butterfly and
     fork-length forest figures);
@@ -83,13 +83,14 @@ library(marquee)     # element_marquee(): renders **bold** in axis labels.
 # from the saved cache.
 force_rebuild <- FALSE
 # EDSM catch models refit on the count-corrected n_l_75 (fits_edsm_countfix/, Dec 2026).
-cache_path    <- "cache/fast_figure_cache_kfold_countfix.rds"
+# Catch conditional effects per 10,000 m3 with 10/50/90th-percentile outflow levels (Dec 2026).
+cache_path    <- "cache/fast_figure_cache_kfold_countfix_per10k.rds"
 ```
 
 LOAD RAW DATA (for z -> original-unit back-transforms only)
 ```{r raw-data}
 tow_12_6_tps_wq_nona  <- read.csv("data/tow_12_6_tps_wq_nona.csv",  stringsAsFactors = FALSE)
-tow_12_6_edsm_wq_nona <- read.csv("data/tow_12_6_edsm_wq_nona_countfix.csv", stringsAsFactors = FALSE)
+tow_12_6_edsm_wq_nona <- read.csv("data/tow_12_6_edsm_wq_nona_v7.4.csv", stringsAsFactors = FALSE)
 ```
 
 FIT REGISTRY (paths only — no fits are loaded here)
@@ -462,10 +463,19 @@ extract_beta_and_criterion <- function(fit_names, fit_paths) {
 #   fork length  -> posterior_epred          (gaussian / identity; no correction)
 # Returns list(ce = <named CE data frames>, pred_names).  This is the cached unit:
 # everything downstream is pure layout and touches no fit.
+#
+# volume_ref (catch only): offset volume (m3) every prediction is made at. NULL keeps the
+#   brms default (the survey's MEAN tow volume, ~3,400-3,700 m3 -> "catch per average tow").
+#   10000 gives catch per 10,000 m3, the SKT figures' unit. The offset is log(Volume), so this
+#   is an exact linear rescale of the mean-volume prediction.
+# int_probs: outflow (moderator) levels for interaction panels as quantiles of the model data,
+#   e.g. c(0.1, 0.5, 0.9) as in the SKT figures. NULL keeps the brms default (mean +/- 1 SD,
+#   which gives a NEGATIVE outflow for EDSM and TPS).
 compute_survey_ce <- function(fit_names, fit_paths, selected_params, criteria,
                               method = "stacking", resolution = 100,
                               re_formula = NA, probs = c(0.05, 0.95),
-                              epred_fn = epred_marginal_lognormal) {
+                              epred_fn = epred_marginal_lognormal,
+                              volume_ref = NULL, int_probs = NULL) {
   summ_cols <- c("estimate__", "lower__", "upper__", "se__")
 
   build_model_newdata <- function(model, newdata_ref) {
@@ -510,11 +520,25 @@ compute_survey_ce <- function(fit_names, fit_paths, selected_params, criteria,
     if (!is.null(rhs)) pred_names <- union(pred_names, all.vars(rhs))
     need <- cand_effects[!cand_effects %in% names(grids)]
     if (length(need) > 0L) {
-      ce_f <- tryCatch(
-        suppressWarnings(conditional_effects(
-          f, effects = need, resolution = resolution, re_formula = re_formula)),
-        error = function(e) NULL
-      )
+      # Moderator levels at data quantiles (second term of each "a:b" effect). brms applies
+      # int_conditions to EVERY effect in the call -- a main effect of the moderator would be
+      # collapsed to those 3 values -- so interactions get their own call.
+      is_int   <- grepl(":", need, fixed = TRUE)
+      int_cond <- NULL
+      if (!is.null(int_probs) && any(is_int)) {
+        mods <- unique(vapply(strsplit(need[is_int], ":", fixed = TRUE), `[`, "", 2L))
+        mods <- mods[mods %in% names(f$data)]
+        if (length(mods))
+          int_cond <- setNames(lapply(mods, function(v) unname(quantile(f$data[[v]], int_probs))), mods)
+      }
+      run_ce <- function(effs, ic) {
+        if (!length(effs)) return(NULL)
+        tryCatch(suppressWarnings(conditional_effects(
+          f, effects = effs, resolution = resolution, re_formula = re_formula,
+          int_conditions = ic)), error = function(e) NULL)
+      }
+      ce_f <- if (is.null(int_cond)) run_ce(need, NULL) else
+        c(run_ce(need[!is_int], NULL), run_ce(need[is_int], int_cond))
       if (!is.null(ce_f) && length(ce_f) > 0L) {
         ret_norm <- normalize_effect_interaction_names(names(ce_f))
         for (j in seq_along(ce_f)) {
@@ -547,6 +571,7 @@ compute_survey_ce <- function(fit_names, fit_paths, selected_params, criteria,
     pred_names <- union(pred_names, all.vars(f$formula$formula[[3]]))
     for (eff in effect_names) {
       nd   <- build_model_newdata(f, grids[[eff]])
+      if (!is.null(volume_ref)) nd$Volume <- volume_ref
       pred <- epred_fn(f, newdata = nd, re_formula = re_formula)
       acc[[eff]] <- if (is.null(acc[[eff]])) w * pred else acc[[eff]] + w * pred
     }
@@ -564,6 +589,7 @@ compute_survey_ce <- function(fit_names, fit_paths, selected_params, criteria,
     base_ce <- ce_template[[eff]]
     base_ce[intersect(names(base_ce), summ_cols)] <- NULL
     base_ce$estimate__ <- mn; base_ce$lower__ <- lo; base_ce$upper__ <- up
+    if (!is.null(volume_ref) && "Volume" %in% names(base_ce)) base_ce$Volume <- volume_ref
     ce_list[[eff]] <- base_ce
     message("[stream CE FULLENS] '", eff, "' — grid ", length(mn),
             " pts | est range ", paste(round(range(mn), 5), collapse = " .. "))
@@ -581,6 +607,13 @@ posterior_epred_plain <- function(object, newdata, re_formula = NA, ...) {
 
 CACHED COMBINED CONDITIONAL-EFFECTS PLOT BUILDER
 ```{r ccep-cached}
+# Fixed y-limits (catch per 10,000 m3) shared by EVERY catch conditional-effects figure:
+# the main-text TPS/EDSM figure, the salinity-appendix version (A07) and the SKT WY2017-21 vs
+# full-record figures (appendix_skt_kodiak_trawl/skt_comparison_figures.R), so panels can be read across
+# figures. wide = 30-day outflow row; narrow = every other panel. Set to cover every ensemble
+# MEDIAN curve; the widest SKT WY2017-21 uncertainty bands run past the top and are clipped.
+CE_SHARED_Y_LIMITS <- list(wide = c(0, 15), narrow = c(0, 5))
+
 # CACHED combined conditional-effects plot.  Identical layout/back-transform to the
 # source combined_cond_effects_plot, but takes the two precomputed per-survey CE
 # results (from compute_survey_ce) instead of streaming fits itself.
@@ -604,7 +637,9 @@ combined_cond_effects_plot_cached <- function(
   edsm_rug_data        = NULL,   #   continuous panel, as in the SKT figures; NULL = no rug
   rug_alpha            = 0.3,
   rug_linewidth        = 0.25,
-  rug_length           = 0.03
+  rug_length           = 0.03,
+  y_limits_wide        = NULL,   # fixed y-limits; NULL = derived from this figure's own CE data.
+  y_limits_narrow      = NULL    #   Pass CE_SHARED_Y_LIMITS so TPS/EDSM and SKT figures match.
 ) {
   # Convert user param names (b_ prefix optional) to brms CE effect names
   to_ce_names <- function(params, pred_names) {
@@ -648,8 +683,8 @@ combined_cond_effects_plot_cached <- function(
     range(unlist(lapply(dfs, function(df) c(df$lower__, df$upper__))), na.rm = TRUE)
   }
 
-  y_lim_wide   <- get_ylim_for_group("wide")
-  y_lim_narrow <- get_ylim_for_group("narrow")
+  y_lim_wide   <- if (!is.null(y_limits_wide))   y_limits_wide   else get_ylim_for_group("wide")
+  y_lim_narrow <- if (!is.null(y_limits_narrow)) y_limits_narrow else get_ylim_for_group("narrow")
 
   # ── x-axis label lookup: convert param_labels keys to CE names ────────────
   x_labels_ce <- param_labels
@@ -887,7 +922,11 @@ plot_fl_ensemble_ce_cached <- function(
   fixed_y_scale        = TRUE,
   free_y_effects       = NULL,
   ce_color             = "#0072B2",
-  z_stats              = NULL
+  z_stats              = NULL,
+  rug_data             = NULL,   # fork-length model data (z-scored columns): one tick per
+  rug_alpha            = 0.3,    #   measured fish on each continuous panel, as in the catch
+  rug_linewidth        = 0.25,   #   CE figures; NULL = no rug
+  rug_length           = 0.03
 ) {
   effect_names <- names(ensemble_ce_list)
   if (!is.null(preferred_order)) {
@@ -914,6 +953,13 @@ plot_fl_ensemble_ce_cached <- function(
       show_facet_subtitle = show_facet_subtitles, y_limits = eff_y_limits, ce_color = ce_color,
       z_stats = z_stats
     )
+    if (!is.null(rug_data) && eff %in% names(rug_data) && is.numeric(rug_data[[eff]]) &&
+        !is.factor(ensemble_ce_list[[eff]]$effect1__)) {
+      plot_list[[eff]] <- plot_list[[eff]] + ggplot2::geom_rug(
+        data = data.frame(x = rug_data[[eff]]), ggplot2::aes(x = x),
+        inherit.aes = FALSE, sides = "b", alpha = rug_alpha,
+        linewidth = rug_linewidth, length = grid::unit(rug_length, "npc"))
+    }
   }
 
   wrap_plots(plot_list, ncol = ncol, nrow = nrow) +
@@ -1451,7 +1497,7 @@ combined_cond_plot_inputs <- list(
     "habitat2020"                = "Water Body Type",
     "b_water_year_day_z"         = "Water year day (z-score)"
   ),
-  y_axis_label = "Predicted CPUE",
+  y_axis_label = "Predicted CPUE (catch per 10,000 m³)",
 
   # Titles
   tps_title  = "TPS",
@@ -1467,6 +1513,10 @@ combined_cond_plot_inputs <- list(
   re_formula = NA,
   resolution = 100,
   probs      = c(0.05, 0.95),
+  # 2026-12-02: predict catch per 10,000 m3 (not per mean-volume tow) and draw interaction
+  # outflow levels at the 10th/50th/90th percentiles, both as in the SKT figures.
+  volume_ref = 10000,
+  int_probs  = c(0.1, 0.5, 0.9),
 
   # Save output
   output_file   = "output_figs/combined_TPS_EDSM_conditional_effects_kfold",  # no extension — pdf and tiff saved below
@@ -1818,14 +1868,18 @@ if (force_rebuild || !file.exists(cache_path)) {
       resolution = combined_cond_plot_inputs$resolution,
       re_formula = combined_cond_plot_inputs$re_formula,
       probs      = combined_cond_plot_inputs$probs,
-      epred_fn   = epred_marginal_lognormal),
+      epred_fn   = epred_marginal_lognormal,
+      volume_ref = combined_cond_plot_inputs$volume_ref,
+      int_probs  = combined_cond_plot_inputs$int_probs),
     edsm_result = compute_survey_ce(
       fit_names_edsm_catch, fit_paths_all,
       combined_cond_plot_inputs$edsm_selected_params, edsm_criteria,
       resolution = combined_cond_plot_inputs$resolution,
       re_formula = combined_cond_plot_inputs$re_formula,
       probs      = combined_cond_plot_inputs$probs,
-      epred_fn   = epred_marginal_lognormal)
+      epred_fn   = epred_marginal_lognormal,
+      volume_ref = combined_cond_plot_inputs$volume_ref,
+      int_probs  = combined_cond_plot_inputs$int_probs)
   )
 
   cond_fl <- list(
@@ -1845,7 +1899,9 @@ if (force_rebuild || !file.exists(cache_path)) {
     fl_selected    = cond_plot_inputs_fl$selected_params_cond,
     resolution     = combined_cond_plot_inputs$resolution,
     re_formula     = combined_cond_plot_inputs$re_formula,
-    probs          = combined_cond_plot_inputs$probs
+    probs          = combined_cond_plot_inputs$probs,
+    volume_ref     = combined_cond_plot_inputs$volume_ref,
+    int_probs      = combined_cond_plot_inputs$int_probs
   )
 
   figcache <- list(
@@ -1861,6 +1917,9 @@ if (force_rebuild || !file.exists(cache_path)) {
   message("Loaded figure cache from ", cache_path, " (built ",
           format(figcache$meta$built_at), "). Set force_rebuild <- TRUE to refresh.")
 }
+# The catch CE must be in the units / outflow levels the figure labels claim.
+stopifnot(identical(figcache$meta$volume_ref, combined_cond_plot_inputs$volume_ref),
+          identical(figcache$meta$int_probs,  combined_cond_plot_inputs$int_probs))
 
 # Unpack into the names the figure chunks use.
 beta_draws_cache   <- figcache$beta_draws_cache
@@ -1894,7 +1953,9 @@ ens_cond_combined_orig <- combined_cond_effects_plot_cached(
   edsm_z_stats         = edsm_z_stats_origscale,
   facet_spec           = combined_cond_plot_inputs_origscale$facet_spec,
   tps_rug_data         = tow_12_6_tps_wq_nona,    # ticks = observed tows (as in the SKT figures)
-  edsm_rug_data        = tow_12_6_edsm_wq_nona
+  edsm_rug_data        = tow_12_6_edsm_wq_nona,
+  y_limits_wide        = CE_SHARED_Y_LIMITS$wide,   # shared with the SKT + salinity-appendix CE figs
+  y_limits_narrow      = CE_SHARED_Y_LIMITS$narrow
 )
 ens_cond_combined_orig
 ggsave(paste0(combined_cond_plot_inputs_origscale$output_file, ".pdf"),
@@ -2603,7 +2664,8 @@ fl_ce_origscale <- plot_fl_ensemble_ce_cached(
   # flatten the focal effects.
   free_y_effects       = "water_year_day_z",
   ce_color             = cond_plot_inputs_fl_origscale$ce_color,
-  z_stats              = fl_z_stats_origscale
+  z_stats              = fl_z_stats_origscale,
+  rug_data             = fl_origscale_data     # ticks = measured fish (as in the catch CE figures)
 )
 fl_ce_origscale
 ggsave(paste0(cond_plot_inputs_fl_origscale$output_file, ".pdf"),  fl_ce_origscale, device = "pdf",

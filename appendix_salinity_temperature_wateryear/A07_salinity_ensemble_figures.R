@@ -12,12 +12,12 @@
 # 05_figures/main_text_ensemble_figures.Rmd:
 #   1. CACHE (slow, ~20-30 min, once): stream every fit, keep its b_* draws +
 #      predictive criterion and accumulate the stacked conditional effects
-#      -> cache/sal_fast_figure_cache_kfold_countfix.rds
+#      -> cache/sal_fast_figure_cache_kfold_countfix_per10k.rds
 #   2. RENDER (~1 min): draw both figures from the cache.
 # Set REBUILD_CACHE <- TRUE to force stage 1 after refitting.
 #
 # EDSM salinity is back-transformed to psu with the mean/SD of the CORRECTED
-# salinity (EDSM_SALFIX, data/tow_12_6_edsm_wq_salfix_countfix.csv), never the original column.
+# salinity (EDSM_SALFIX, data/tow_12_6_edsm_wq_salfix_v7.4.csv), never the original column.
 #
 # Outputs: output_figs_appendix/sal_combined_TPS_EDSM_conditional_effects_origscale_kfold.*
 #          output_figs_appendix/sal_combined_TPS_EDSM_butterfly_forest_alt4_kfold.*
@@ -30,7 +30,12 @@ source_rmd_chunks(NB_FIGS, c("setup", "raw-data", "fit-registry", "helpers", "co
                              "origscale-inputs", "butterfly-alt4-fn", "alt4-inputs"))
 
 REBUILD_CACHE <- FALSE
-SAL_CACHE     <- "cache/sal_fast_figure_cache_kfold_countfix.rds"   # EDSM count-corrected fits
+# 2026-12-02: conditional effects per 10,000 m3 with 10/50/90th-percentile outflow levels
+# (volume_ref / int_probs from the notebook's combined_cond_plot_inputs), as in the main-text
+# and SKT figures. SAL_CACHE_BASE (b_* draws, criteria; mean-volume CE) is kept (A10 reads
+# SAL_CACHE, which carries the same draws + criteria); when it exists only the conditional effects are re-streamed into SAL_CACHE.
+SAL_CACHE_BASE <- "cache/sal_fast_figure_cache_kfold_countfix.rds"   # EDSM count-corrected fits
+SAL_CACHE      <- "cache/sal_fast_figure_cache_kfold_countfix_per10k.rds"
 
 # ---- expanded model sets ---------------------------------------------------------------
 edsm_nums            <- 0:26
@@ -70,29 +75,39 @@ combined_cond_plot_inputs_origscale <- modifyList(combined_cond_plot_inputs, lis
 # ---- stage 1: cache -------------------------------------------------------------------
 if (REBUILD_CACHE || !file.exists(SAL_CACHE)) {
   stopifnot(all(file.exists(fit_paths_all)))
-  edsm_bundle   <- readRDS(file.path(FIT_EDSM, "kfold5_station_criteria_bundle_27.rds"))
-  edsm_criteria <- setNames(edsm_bundle[paste0("fit_edsm_", edsm_nums)], fit_names_edsm_catch)
-
-  catch_be <- extract_beta_and_criterion(c(fit_names_tps_catch, fit_names_edsm_catch), fit_paths_all)
-  beta_draws_cache   <- catch_be$draws
-  tps_criteria_cache <- catch_be$criteria[fit_names_tps_catch]
+  if (!REBUILD_CACHE && file.exists(SAL_CACHE_BASE)) {
+    base <- readRDS(SAL_CACHE_BASE)                     # draws + criteria unchanged
+    beta_draws_cache   <- base$beta_draws_cache
+    tps_criteria_cache <- base$tps_criteria_cache
+    edsm_criteria      <- base$edsm_criteria
+  } else {
+    edsm_bundle   <- readRDS(file.path(FIT_EDSM, "kfold5_station_criteria_bundle_27.rds"))
+    edsm_criteria <- setNames(edsm_bundle[paste0("fit_edsm_", edsm_nums)], fit_names_edsm_catch)
+    catch_be <- extract_beta_and_criterion(c(fit_names_tps_catch, fit_names_edsm_catch), fit_paths_all)
+    beta_draws_cache   <- catch_be$draws
+    tps_criteria_cache <- catch_be$criteria[fit_names_tps_catch]
+  }
 
   ce_args <- combined_cond_plot_inputs
+  stopifnot(!is.null(ce_args$volume_ref), !is.null(ce_args$int_probs))
   cond_catch <- list(
     tps_result  = compute_survey_ce(fit_names_tps_catch, fit_paths_all, ce_args$tps_selected_params,
                     tps_criteria_cache, resolution = ce_args$resolution,
                     re_formula = ce_args$re_formula, probs = ce_args$probs,
-                    epred_fn = epred_marginal_lognormal),
+                    epred_fn = epred_marginal_lognormal,
+                    volume_ref = ce_args$volume_ref, int_probs = ce_args$int_probs),
     edsm_result = compute_survey_ce(fit_names_edsm_catch, fit_paths_all, ce_args$edsm_selected_params,
                     edsm_criteria, resolution = ce_args$resolution,
                     re_formula = ce_args$re_formula, probs = ce_args$probs,
-                    epred_fn = epred_marginal_lognormal))
+                    epred_fn = epred_marginal_lognormal,
+                    volume_ref = ce_args$volume_ref, int_probs = ce_args$int_probs))
 
   saveRDS(list(beta_draws_cache = beta_draws_cache, tps_criteria_cache = tps_criteria_cache,
                edsm_criteria = edsm_criteria, cond_catch = cond_catch,
                inputs = combined_cond_plot_inputs, inputs_os = combined_cond_plot_inputs_origscale,
                tps_z = tps_z_stats_origscale, edsm_z = edsm_z_stats_origscale,
-               meta = list(built_at = Sys.time(), edsm_nums = edsm_nums, tps_nums = tps_nums)),
+               meta = list(built_at = Sys.time(), edsm_nums = edsm_nums, tps_nums = tps_nums,
+                           volume_ref = ce_args$volume_ref, int_probs = ce_args$int_probs)),
           SAL_CACHE)
 }
 
@@ -160,6 +175,7 @@ ens <- combined_cond_effects_plot_cached(
   show_facet_subtitles = ci$show_facet_subtitles, legend_position = ci$legend_position,
   tps_z_stats = tps_z_stats_origscale, edsm_z_stats = edsm_z_stats_origscale,
   facet_spec = ci$facet_spec,
+  y_limits_wide = CE_SHARED_Y_LIMITS$wide, y_limits_narrow = CE_SHARED_Y_LIMITS$narrow,
   # rug of observed tows, as in the main-text figure (EDSM: corrected-salinity file, so the
   # salinity panel's ticks use the corrected salinity_z)
   tps_rug_data = tow_12_6_tps_wq_nona, edsm_rug_data = edsm_salfix)

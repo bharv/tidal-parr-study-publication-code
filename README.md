@@ -80,8 +80,8 @@ EDSM 22–27.
 
 | file | content |
 |---|---|
-| `All_Surveys_Combined_v7.3_countfix.csv` | tow-level TPS + EDSM (+ SKT) catch, effort, water quality, distances, habitat/edge class, 30-day mean Delta outflow per tow (corrected release; see below) |
-| `tow_12_6_edsm_wq_nona_countfix.csv`, `tow_12_6_edsm_wq_salfix_countfix.csv` | the EDSM model frames (corrected release) |
+| `All_Surveys_Combined_v7.4.csv` | tow-level TPS + EDSM (+ SKT) catch, effort, water quality, distances, habitat/edge class, 30-day mean Delta outflow per tow (corrected release; see below) |
+| `tow_12_6_edsm_wq_nona_v7.4.csv`, `tow_12_6_edsm_wq_salfix_v7.4.csv` | the EDSM model frames (corrected release) |
 | `TPSCatchWithCSLength.csv` | TPS fish-level fork lengths |
 | `Tidal_Parr_Complete_tides.csv`, `station_code_timestamp.csv` | TPS sample date-times |
 | `Tide_Stations.csv` | NOAA CO-OPS gauges considered for water-surface elevation |
@@ -94,7 +94,7 @@ columns (`N_Meas`, `n_l_*`, `p_l_*`) by counting fork-length *rows* instead of f
 length in one tow became one fish. This undercounted the EDSM response `n_l_75` (273 vs 343 fish
 < 75 mm on the 4,241 modelled tows, all in 13 already-positive tows) and the SKT columns.
 `Chinook_Salmon_Catch` was always right and TPS (one row per measured fish) was unaffected.
-The `_countfix` release recomputes those columns from the fish-level sources (EDSM from
+Release v7.4 (`All_Surveys_Combined_v7.4.csv`, with the EDSM model frames `tow_12_6_edsm_wq_nona_v7.4.csv` and `tow_12_6_edsm_wq_salfix_v7.4.csv`) recomputes those columns from the fish-level sources (EDSM from
 `EDSM_KDTR.csv`, SKT from the CDFW SKT database) and is the only version this repository reads;
 the v7.3 release is superseded and must not be used. The EDSM models were
 refit (`fits_edsm_countfix/`) on the same station folds: the ranking is essentially unchanged

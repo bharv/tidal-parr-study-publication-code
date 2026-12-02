@@ -18,7 +18,7 @@
 #     temperature models are in the set
 #
 # Inputs : <FIT_EDSM>/kfold5_station_criteria_bundle_27.rds (A05),
-#          cache/sal_fast_figure_cache_kfold_countfix.rds (A07), data/derived_appendix/cdec_tidy.rds (A08),
+#          cache/sal_fast_figure_cache_kfold_countfix_per10k.rds (A07), data/derived_appendix/cdec_tidy.rds (A08),
 #          data/tow_12_6_tps_wq_nona.csv, EDSM_SALFIX
 # Outputs: data/derived_appendix/appendix_stats.rds, table_s10.rds (+ printed tables)
 # Cost   : ~1 min
@@ -165,7 +165,7 @@ cat("\nDONE\n")
 suppressMessages({library(tidyverse); library(loo)})
 set.seed(123)
 
-cc <- readRDS("cache/sal_fast_figure_cache_kfold_countfix.rds")
+cc <- readRDS("cache/sal_fast_figure_cache_kfold_countfix_per10k.rds")
 bd <- cc$beta_draws_cache
 
 pwmat <- function(lst, nms) {
@@ -263,7 +263,7 @@ cat("\nDONE\n")
 suppressMessages({library(tidyverse); library(loo)})
 set.seed(123)
 bun <- readRDS(file.path(FIT_EDSM, "kfold5_station_criteria_bundle_27.rds"))
-cc  <- readRDS("cache/sal_fast_figure_cache_kfold_countfix.rds"); bd <- cc$beta_draws_cache
+cc  <- readRDS("cache/sal_fast_figure_cache_kfold_countfix_per10k.rds"); bd <- cc$beta_draws_cache
 pwm <- function(nms) { M <- sapply(nms, function(nm) bun[[nm]]$pointwise[,"elpd_kfold"]); as.matrix(M) }
 mixq <- function(nums, param, NDRAW=40000) {
   w <- as.numeric(loo::stacking_weights(pwm(paste0("fit_edsm_", nums)))); names(w) <- as.character(nums)

@@ -27,7 +27,7 @@
 #
 # Inputs: data/web_downloads/salinity_field/{cdec,usgs_monthly}/ (A01),
 #         data/spatial/delta_hydro_tiger.rds, data/tow_12_6_tps_wq_nona.csv,
-#         EDSM_SALFIX = data/tow_12_6_edsm_wq_salfix_countfix.csv (A02 + count fix)
+#         EDSM_SALFIX = data/tow_12_6_edsm_wq_salfix_v7.4.csv (A02 + count fix)
 # Cost  : a few minutes (the 14 in-water distance surfaces dominate)
 # =============================================================================
 
