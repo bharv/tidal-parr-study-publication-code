@@ -30,10 +30,11 @@ NB_FIGS    <- "05_figures/main_text_ensemble_figures.Rmd"
 # Fit folders (shared with the main text: appendix fits sit next to the reported ones,
 # numbered after them, so the main-text code never picks them up by accident).
 FIT_TPS    <- "fits_tps_wq_Vfix"
-FIT_EDSM   <- "fits_edsm_Vfix"
+# EDSM: refits on the count-corrected n_l_75 (Dec 2026; see "Corrected fish counts" in the README).
+FIT_EDSM   <- "fits_edsm_countfix"
 
 # Data
-EDSM_SALFIX <- "data/tow_12_6_edsm_wq_salfix.csv"   # corrected EDSM salinity (A02)
+EDSM_SALFIX <- "data/tow_12_6_edsm_wq_salfix_countfix.csv"   # corrected EDSM salinity (A02) + corrected counts
 WEB         <- "data/web_downloads"                 # 00_data/00_download_web_data.R
 DERIVED     <- "data/derived_appendix"              # intermediate tables built here
 

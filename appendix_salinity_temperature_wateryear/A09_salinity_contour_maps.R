@@ -27,7 +27,7 @@
 #
 # Inputs: data/web_downloads/salinity_field/{cdec,usgs_monthly}/ (A01),
 #         data/spatial/delta_hydro_tiger.rds, data/tow_12_6_tps_wq_nona.csv,
-#         data/tow_12_6_edsm_wq_salfix.csv (A02)
+#         EDSM_SALFIX = data/tow_12_6_edsm_wq_salfix_countfix.csv (A02 + count fix)
 # Cost  : a few minutes (the 14 in-water distance surfaces dominate)
 # =============================================================================
 
@@ -252,7 +252,7 @@ rd <- function(f, lab) read_csv(f, show_col_types = FALSE) %>%
             lon = Station_Longitude, lat = Station_Latitude,
             salinity = Salinity, catch = n_l_75)
 tows <- bind_rows(rd("data/tow_12_6_tps_wq_nona.csv",   "TPS"),
-                  rd("data/tow_12_6_edsm_wq_salfix.csv","EDSM"))
+                  rd(EDSM_SALFIX,"EDSM"))
 pos  <- tows %>% filter(catch > 0); zero <- tows %>% filter(catch == 0)
 fish_sal  <- rep(pos$salinity, pos$catch)
 pct_below <- function(x) 100 * mean(fish_sal <= x)
@@ -405,7 +405,7 @@ rd <- function(f, lab) read_csv(f, show_col_types = FALSE) %>%
             lon = Station_Longitude, lat = Station_Latitude,
             salinity = Salinity, catch = n_l_75)
 tows <- bind_rows(rd("data/tow_12_6_tps_wq_nona.csv",   "TPS"),
-                  rd("data/tow_12_6_edsm_wq_salfix.csv","EDSM"))
+                  rd(EDSM_SALFIX,"EDSM"))
 
 ## symbol groups: survey x (catch / no catch)
 GRP <- c("TPS, catch", "EDSM, catch", "TPS, no catch", "EDSM, no catch")
@@ -595,7 +595,7 @@ rd <- function(f, lab) read_csv(f, show_col_types = FALSE) %>%
   transmute(survey = lab, wy = water_year, lon = Station_Longitude,
             lat = Station_Latitude, catch = n_l_75)
 tows <- bind_rows(rd("data/tow_12_6_tps_wq_nona.csv","TPS"),
-                  rd("data/tow_12_6_edsm_wq_salfix.csv","EDSM"))
+                  rd(EDSM_SALFIX,"EDSM"))
 tpts <- st_as_sf(tows, coords = c("lon","lat"), crs = 4326) |> st_transform(inp$UTM)
 
 CELL_KM2 <- (inp$RES/1000)^2
@@ -642,7 +642,7 @@ rd <- function(f, lab) read_csv(f, show_col_types = FALSE) %>%
   transmute(survey = lab, wy = water_year, lon = Station_Longitude,
             lat = Station_Latitude, salinity = Salinity, catch = n_l_75)
 tows <- bind_rows(rd("data/tow_12_6_tps_wq_nona.csv","TPS"),
-                  rd("data/tow_12_6_edsm_wq_salfix.csv","EDSM"))
+                  rd(EDSM_SALFIX,"EDSM"))
 cat("=== tows / fish by survey ===\n")
 print(tows %>% group_by(survey) %>%
   summarise(tows = n(), pos_tows = sum(catch > 0), fish = sum(catch),

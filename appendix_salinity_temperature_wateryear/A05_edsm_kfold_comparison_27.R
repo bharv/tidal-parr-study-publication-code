@@ -9,7 +9,7 @@
 # 02_edsm_catch_models/edsm_catch_kfold_models.Rmd (`harvest-bundle` chunk) plus
 # the slim sidecars written by A04. No fit is loaded.
 #
-# Outputs (fits_edsm_Vfix/):
+# Outputs (FIT_EDSM, set in A00):
 #   kfold5_station_criteria_bundle_27.rds         criteria for fits 0-26 (used by A06, A07, A10)
 #   fit_edsm0-26_kfold5_station_weights.csv       ELPD, SE, p_kfold, stacking, pBMA+ per model
 #   fit_edsm0-26_catch_kfold5_station_comparisons.csv   loo_compare table

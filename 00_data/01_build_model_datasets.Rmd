@@ -15,13 +15,14 @@ output:
 > |---|---|---|
 > | `tow_12_6_tps_nona.csv` | 838 | TPS landscape catch models (`01_tps_catch_models/tps_catch_landscape_models.Rmd`) |
 > | `tow_12_6_tps_wq_nona.csv` | 818 | TPS water-quality / edge catch models (`01_tps_catch_models/tps_catch_wq_models.Rmd`) |
-> | `tow_12_6_edsm_wq_nona.csv` | 4,241 | EDSM catch models (`02_edsm_catch_models/edsm_catch_kfold_models.Rmd`) |
+> | `tow_12_6_edsm_wq_nona_countfix.csv` | 4,241 | EDSM catch models (`02_edsm_catch_models/edsm_catch_kfold_models.Rmd`) |
 > | `tps_forklength_data.csv` | 134 | TPS fork-length models (`03_tps_forklength_models/`) |
 >
 > **Inputs (supplied by the survey programs, not downloaded by code).**
-> `data/All_Surveys_Combined_v7.3.csv` — one row per tow, TPS + EDSM (+ SKT, dropped here), with
-> catch, effort (`Volume`), water quality, distances, habitat/edge class and
-> `OUT_Moving_Mean_30d` (30-day trailing mean Delta outflow, cfs) already attached.
+> `data/All_Surveys_Combined_v7.3_countfix.csv` — one row per tow, TPS + EDSM (+ SKT, dropped
+> here), with catch, effort (`Volume`), water quality, distances, habitat/edge class and
+> `OUT_Moving_Mean_30d` (30-day trailing mean Delta outflow, cfs) already attached. This is the
+> corrected release of the compilation (see the note below); the superseded v7.3 file is not used.
 > `data/TPSCatchWithCSLength.csv` — one row per measured TPS Chinook.
 >
 > **Outputs.** written to `OUT_DIR` (default `data/rebuilt/`, so the files the published fits were
@@ -29,6 +30,17 @@ output:
 > Set `OUT_DIR <- "data"` only to regenerate in place.
 >
 > **Cost.** Seconds.
+>
+> **Corrected fish counts (Dec 2026).** The earlier release, `All_Surveys_Combined_v7.3.csv`,
+> built its length-derived columns (`N_Meas`, `n_l_*`, `p_l_*`) by counting fork-length rows
+> rather than fish. EDSM's source table (`EDSM_KDTR.csv`, EDI edi.415) has one row per fork length
+> with a `Count`, so several fish of one length in one tow became one, and the EDSM response
+> `n_l_75` was undercounted (273 vs 343 fish < 75 mm on the 4,241 modelled tows). The corrected
+> release `All_Surveys_Combined_v7.3_countfix.csv` recomputes those columns from the fish-level
+> sources (EDSM from `EDSM_KDTR.csv`; SKT from the CDFW SKT database). `Chinook_Salmon_Catch` and
+> every TPS value are unchanged. The EDSM catch models were fit to the corrected response
+> (`fits_edsm_countfix/`). `05_figures/pub_table_tows_all.Rmd` re-checks every EDSM and SKT tow
+> against the fish-level sources.
 >
 > Extracted from the project's original exploratory notebooks
 > (`tidal-parr-trawl-analysis2_offset_fix.Rmd`, `tidal-parr-forklength-analysis2.Rmd`); the
@@ -63,7 +75,8 @@ dir.create(OUT_DIR, recursive = TRUE, showWarnings = FALSE)
 ## 1. Combined tow table: season window, response, catch NA -> 0
 
 ```{r tow-wrangling, message=FALSE}
-tow <- read_csv("data/All_Surveys_Combined_v7.3.csv")   # v7.3 = v7.2 + fish-food variables
+# v7.3 = v7.2 + fish-food variables; _countfix = fish-count columns corrected (see header).
+tow <- read_csv("data/All_Surveys_Combined_v7.3_countfix.csv")
 
 # Calendar month, day of year, and the water-year clock used by the seasonal spline.
 tow$month          <- tow$Month
@@ -184,7 +197,8 @@ tow_12_6_edsm_wq_nona <- tow_12_6_edsm_full %>%
          OUT_Moving_Mean_30d, Temperature, Dissolved_Oxygen, Secchi, Salinity,
          habitat2020, Gear) %>%
   drop_na()
-stopifnot(nrow(tow_12_6_edsm_wq_nona) == 4241)  # the frame fits_edsm_Vfix/ was built on
+stopifnot(nrow(tow_12_6_edsm_wq_nona) == 4241,  # the frame fits_edsm_countfix/ was built on
+          sum(tow_12_6_edsm_wq_nona$n_l_75) == 343)   # count-corrected response total
 
 tow_12_6_edsm_wq_nona <- tow_12_6_edsm_wq_nona %>% mutate(
   distance_m_z             = as.vector(scale(Distance_m)),
@@ -197,7 +211,7 @@ tow_12_6_edsm_wq_nona <- tow_12_6_edsm_wq_nona %>% mutate(
   secchi_z                 = as.vector(scale(Secchi)),
   salinity_z               = as.vector(scale(Salinity)))   # see the NOTE in section 1
 
-write.csv(tow_12_6_edsm_wq_nona, file.path(OUT_DIR, "tow_12_6_edsm_wq_nona.csv"))
+write.csv(tow_12_6_edsm_wq_nona, file.path(OUT_DIR, "tow_12_6_edsm_wq_nona_countfix.csv"))
 ```
 
 ## 5. TPS fork-length frame (`tps_forklength_data`)
@@ -239,9 +253,9 @@ Compares every modelling column (response, offset, covariates, z-scores) of each
 with the copy in `data/`. Columns that no reported model uses are not compared.
 
 ```{r verify, message=FALSE}
-compare_frame <- function(file, cols) {
+compare_frame <- function(file, cols, ref = file) {
   a <- read_csv(file.path(OUT_DIR, file), show_col_types = FALSE)
-  b <- read_csv(file.path("data", file),  show_col_types = FALSE)
+  b <- read_csv(file.path("data", ref),   show_col_types = FALSE)
   cols <- intersect(cols, intersect(names(a), names(b)))
   tibble(file = file, rows_rebuilt = nrow(a), rows_data = nrow(b),
          columns_compared = length(cols),
@@ -257,7 +271,7 @@ if (normalizePath(OUT_DIR) != normalizePath("data")) {
   bind_rows(
     compare_frame("tow_12_6_tps_nona.csv",     model_cols),
     compare_frame("tow_12_6_tps_wq_nona.csv",  model_cols),
-    compare_frame("tow_12_6_edsm_wq_nona.csv", model_cols),
+    compare_frame("tow_12_6_edsm_wq_nona_countfix.csv", model_cols),
     compare_frame("tps_forklength_data.csv",   model_cols))
 }
 ```

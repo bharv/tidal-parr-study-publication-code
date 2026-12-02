@@ -3,6 +3,14 @@ title: "Spring Kodiak Trawl (SKT) Chinook catch models, WY2017-2021: turbidity f
 output: html_notebook
 ---
 
+> **Superseded response (Dec 2026).** The fits saved by an earlier run of this notebook used the
+> SKT `n_l_75` from the original `All_Surveys_Combined_v7.3.csv`, which counted each *distinct*
+> fork length once per tow (78 fish < 75 mm instead of the true 139 on these 416 tows). The
+> reported WY2017-2021 SKT results are the database-count refit
+> (`skt_full_record_appendix.Rmd`, `SKT_RUN=wy2017_2021`, 430 tows). This notebook now reads
+> the count-corrected `All_Surveys_Combined_v7.3_countfix.csv`, so a rerun reproduces the true
+> counts; it is kept for its turbidity-fill work and as the 416-tow cross-check.
+
 SKT counterpart of the EDSM (`02_edsm_catch_models/edsm_catch_kfold_models.Rmd`) and TPS
 (`01_tps_catch_models/tps_catch_landscape_models.Rmd`, `01_tps_catch_models/tps_catch_wq_models.Rmd`) catch-model
 notebooks. It uses the same likelihood, offset, smooth, sampler settings and predictor prior, the
@@ -22,7 +30,7 @@ ensemble conditional effects, ELPD comparison).
 | `appendix_skt_kodiak_trawl/figs/` | every SKT figure (PDF with embedded fonts, 600-ppi LZW TIFF, PNG preview) |
 
 No existing file or fit directory is read for writing. The only shared inputs are read-only:
-`data/All_Surveys_Combined_v7.3.csv` (SKT tows, and the TPS field turbidity used to validate the
+`data/All_Surveys_Combined_v7.3_countfix.csv` (SKT tows, and the TPS field turbidity used to validate the
 fill).
 
 ## Why the evaluation differs a little from TPS and EDSM
@@ -157,7 +165,9 @@ turb_meta
 ## 1b. SKT tows
 
 ```{r skt-tows}
-all_surveys <- read_csv("data/All_Surveys_Combined_v7.3.csv", show_col_types = FALSE) %>%
+# _countfix: SKT fish-count columns corrected from the SKT database (Dec 2026). The original
+# v7.3 file counted distinct fork lengths per tow (n_l_75 total 78 instead of 139 here).
+all_surveys <- read_csv("data/All_Surveys_Combined_v7.3_countfix.csv", show_col_types = FALSE) %>%
   mutate(date = as.Date(SampleDate, format = "%m/%d/%Y"))
 
 water_year_day <- function(d) {

@@ -40,9 +40,12 @@ also works.
   main_text_ensemble_figures.Rmd         stacked-ensemble effects + coefficient "butterfly" forests
   model_comparison_forest.Rmd            ELPD forest + stacking weights + covariate table
   habitat_edge_maps.Rmd                  edge-type and water-body maps
-  pub_table_tows_all.Rmd                 effort / catch summary table
+  pub_table_tows_all.Rmd                 effort / catch tables (TPS, EDSM, SKT; cross-checked): full record + model datasets
+  fig_outflow_catch_rugs_EC.Rmd          daily outflow + TPS / EDSM catch rugs, WY2017-2021
+  fig_outflow_catch_rugs_SKT_EC.Rmd      same, with an SKT catch strip
 appendix_salinity_temperature_wateryear/ salinity, temperature & water-year appendix (own README)
-appendix_skt_kodiak_trawl/               Spring Kodiak Trawl catch models: WY2017-2021 + full record WY2002-2023 (own README)
+appendix_skt_kodiak_trawl/               Spring Kodiak Trawl catch models: WY2017-2021 + full record WY2002-2023 (own README);
+  skt_appendix_writeup.Rmd               appendix text (knits to Word)
 appendix_seasonal_smooth_sensitivity/    s(water-year day) basis-dimension sensitivity appendix
   appendix_spline_sensitivity.R          refits TPS catch at k = 10, 6, 4, 3 (+ standardized) -> cache + figure
   appendix_spline_sensitivity.Rmd        appendix text, tables and Fig. S1 from the cache
@@ -64,7 +67,7 @@ tow. Continuous covariates are z-scored within each modelling frame.
 |---|---|---|---|---|---|
 | TPS catch (water quality, edge type) | `fits_tps_wq_Vfix/` | 818 tows | 0–13 | none | PSIS-LOO, moment matched |
 | TPS catch (landscape) | `fits_tps_landscape/` | 838 tows | 1–10 | none | PSIS-LOO, moment matched |
-| EDSM catch | `fits_edsm_Vfix/` | 4,241 tows | 0–21 | `(1 | StationCode)` | grouped 5-fold CV by station |
+| EDSM catch | `fits_edsm_countfix/` | 4,241 tows | 0–21 | `(1 | StationCode)` | grouped 5-fold CV by station |
 | TPS fork length (gaussian) | `fits_tps_fl_kfold/` | 134 fish | 1–19 | `(1 | StationCode)` | leave-one-station-out CV (K = 69) |
 
 Ensemble effects are stacking-weighted mixtures across each set (`loo::stacking_weights`).
@@ -77,12 +80,25 @@ EDSM 22–27.
 
 | file | content |
 |---|---|
-| `All_Surveys_Combined_v7.3.csv` | tow-level TPS + EDSM catch, effort, water quality, distances, habitat/edge class, 30-day mean Delta outflow per tow |
+| `All_Surveys_Combined_v7.3_countfix.csv` | tow-level TPS + EDSM (+ SKT) catch, effort, water quality, distances, habitat/edge class, 30-day mean Delta outflow per tow (corrected release; see below) |
+| `tow_12_6_edsm_wq_nona_countfix.csv`, `tow_12_6_edsm_wq_salfix_countfix.csv` | the EDSM model frames (corrected release) |
 | `TPSCatchWithCSLength.csv` | TPS fish-level fork lengths |
 | `Tidal_Parr_Complete_tides.csv`, `station_code_timestamp.csv` | TPS sample date-times |
 | `Tide_Stations.csv` | NOAA CO-OPS gauges considered for water-surface elevation |
 | `appendix_skt_kodiak_trawl/data/SKT.accdb` (+ metadata PDFs) | CDFW Spring Kodiak Trawl database, Oct 2024 release (SKT appendix only) |
 | `web_downloads/dayflow/dayflow-results-1997-2025.csv` | CA DWR Dayflow; 30-day outflow for the SKT database runs |
+
+**Corrected fish counts (Dec 2026).** The earlier release `All_Surveys_Combined_v7.3.csv` built its fish-count
+columns (`N_Meas`, `n_l_*`, `p_l_*`) by counting fork-length *rows* instead of fish. EDSM's source
+(`EDSM_KDTR.csv`, EDI edi.415) has one row per fork length with a `Count`, so several fish of one
+length in one tow became one fish. This undercounted the EDSM response `n_l_75` (273 vs 343 fish
+< 75 mm on the 4,241 modelled tows, all in 13 already-positive tows) and the SKT columns.
+`Chinook_Salmon_Catch` was always right and TPS (one row per measured fish) was unaffected.
+The `_countfix` release recomputes those columns from the fish-level sources (EDSM from
+`EDSM_KDTR.csv`, SKT from the CDFW SKT database) and is the only version this repository reads;
+the v7.3 release is superseded and must not be used. The EDSM models were
+refit (`fits_edsm_countfix/`) on the same station folds: the ranking is essentially unchanged
+(Spearman ρ = 0.996, top two models 19 and 21 unchanged) and NB dispersion fell ~20%.
 
 **Pulled from public web services** (code in this repository):
 

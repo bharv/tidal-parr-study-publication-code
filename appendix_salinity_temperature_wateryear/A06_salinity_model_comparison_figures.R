@@ -10,7 +10,7 @@
 # is sourced from 05_figures/model_comparison_forest.Rmd; only the model lists and
 # the covariate vocabulary are extended here.
 #
-# Inputs : fits_edsm_Vfix/kfold5_station_criteria_bundle_27.rds and
+# Inputs : <FIT_EDSM>/kfold5_station_criteria_bundle_27.rds and
 #          fit_edsm0-26_catch_kfold5_station_comparisons.csv (A05);
 #          fits_tps_wq_Vfix/fit_tps_wq0..16.rds (their $criteria$loo) and
 #          fit_tps_wq0-16_catch_looic_comparisons.csv (A03)

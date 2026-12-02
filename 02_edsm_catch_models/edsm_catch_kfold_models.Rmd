@@ -13,15 +13,22 @@ output:
 > cross-validation on a single, cached station partition so every model is compared on
 > identical folds.
 >
-> **Inputs.** `data/tow_12_6_edsm_wq_nona.csv`; the cached fold vector
-> `fits_edsm_Vfix/kfold5_station_folds.rds` (rebuilt from a completed fit if absent).
+> **Inputs.** `data/tow_12_6_edsm_wq_nona_countfix.csv` (count-corrected response); the cached fold vector
+> `fits_edsm_countfix/kfold5_station_folds.rds` (rebuilt from a completed fit if absent).
 >
-> **Outputs.** `fits_edsm_Vfix/fit_edsm_<N>.rds`, `fits_edsm_Vfix/edsm_fits_Vfix_output.txt`,
-> the small criteria bundle `fits_edsm_Vfix/kfold5_station_criteria_bundle.rds`, and
-> `fits_edsm_Vfix/fit_edsm_topmods_catch_kfold5_station_comparisons.csv`.
+> **Outputs.** `fits_edsm_countfix/fit_edsm_<N>.rds`, `fits_edsm_countfix/edsm_fits_countfix_output.txt`,
+> the small criteria bundle `fits_edsm_countfix/kfold5_station_criteria_bundle.rds`, and
+> `fits_edsm_countfix/fit_edsm_topmods_catch_kfold5_station_comparisons.csv`.
 >
 > **Cost.** ~1–2 h per model including K-fold (6 extra fits each); all fitting chunks are
 > `eval=FALSE`.
+>
+> **Count correction (Dec 2026).** The reported fits are the refits on the count-corrected
+> `n_l_75` (`fits_edsm_countfix/`), scored on the same cached station folds as the original
+> fits, so ELPDs are directly comparable. The correction (273 -> 343 fish < 75 mm, 13 tows,
+> positive tows unchanged) left the model ranking essentially unchanged (Spearman rho = 0.996;
+> top two models 19 and 21 unchanged); NB dispersion fell ~20%. See
+> `00_data/01_build_model_datasets.Rmd`.
 >
 > **Appendix.** Salinity / temperature fits 22–26 and the water-year diagnostic fit 27 re-use
 > the runner defined here; see `appendix_salinity_temperature_wateryear/A04_*.R`.
@@ -53,7 +60,9 @@ options(mc.cores = parallel::detectCores())
 
 Load the EDSM model dataset (4,241 tows; built by `00_data/01_build_model_datasets.Rmd`).
 ```{r load-data}
-tow_12_6_edsm_wq_nona <- read_csv("data/tow_12_6_edsm_wq_nona.csv")
+# Count-corrected frame (n_l_75 total 343; see 00_data/01_build_model_datasets.Rmd).
+tow_12_6_edsm_wq_nona <- read_csv("data/tow_12_6_edsm_wq_nona_countfix.csv")
+stopifnot(nrow(tow_12_6_edsm_wq_nona) == 4241, sum(tow_12_6_edsm_wq_nona$n_l_75) == 343)
 ```
 
 
@@ -123,14 +132,14 @@ Build the K = 5 grouped-by-StationCode fold vector ONCE and cache it to disk so 
 kfold object, so they are guaranteed identical; we also confirm seed 123 reproduces them.
 ########################################
 ```{r station-folds}
-fold_rds <- "fits_edsm_Vfix/kfold5_station_folds.rds"
+fold_rds <- "fits_edsm_countfix/kfold5_station_folds.rds"
 
 if (file.exists(fold_rds)) {
   station_folds <- readRDS(fold_rds)
 } else {
   # One-time build (loads one ~190 MB fit). The "folds" attribute on a completed kfold object
   # IS the partition that was actually used, so this is the authoritative fold set.
-  f_done <- readRDS("fits_edsm_Vfix/fit_edsm_8.rds")
+  f_done <- readRDS("fits_edsm_countfix/fit_edsm_8.rds")
   station_folds <- as.integer(attr(f_done$criteria[["kfold5_StationCode"]], "folds"))
   rm(f_done); gc()
 
@@ -230,10 +239,10 @@ fit_station_model <- function(num, fixef, folds,
     chains = chains, iter = iter, warmup = warmup, control = control
   )
 
-  saveRDS(fit, file = sprintf("fits_edsm_Vfix/fit_edsm_%d.rds", num))
+  saveRDS(fit, file = sprintf("fits_edsm_countfix/fit_edsm_%d.rds", num))
 
   # Keep the printout exactly as before -> same designated txt file.
-  fileConn <- file("fits_edsm_Vfix/edsm_fits_Vfix_output.txt", open = "a")
+  fileConn <- file("fits_edsm_countfix/edsm_fits_countfix_output.txt", open = "a")
   cat(sprintf("\n\n\nSummary of fit_edsm_%d:\n\n", num), file = fileConn)
   cat(capture.output(summary(fit)), file = fileConn, sep = "\n")
   close(fileConn)
@@ -328,7 +337,7 @@ estimate_fit_time()                          # k = 5 on whichever machine you're
 ###################################
 Run the models.
 Each fit + K-fold is slow (~1-2 h per model); run this interactively, not on knit.
-NOTE: fit_station_model() writes fits_edsm_Vfix/fit_edsm_<N>.rds unconditionally, so only run
+NOTE: fit_station_model() writes fits_edsm_countfix/fit_edsm_<N>.rds unconditionally, so only run
 the numbers you actually intend to (re)fit.
 ########################################
 ```{r run-fits, eval=FALSE}
@@ -338,7 +347,7 @@ the numbers you actually intend to (re)fit.
 setup_kfold_plan(chains = 4)
 
 # Make sure the cached folds are loaded (the canonical-fold-set chunk above creates them).
-station_folds <- readRDS("fits_edsm_Vfix/kfold5_station_folds.rds")
+station_folds <- readRDS("fits_edsm_countfix/kfold5_station_folds.rds")
 
 # The reported set is fits 0-21:
 run_station_fits(0:21)
@@ -355,11 +364,11 @@ the bundle stays small. tryCatch skips any unreadable/evicted fit with a warning
 ```{r harvest-bundle, eval=FALSE}
 fit_nums       <- 0:21                 # any subset that has been run is fine
 criterion_name <- "kfold5_StationCode"
-bundle_path    <- "fits_edsm_Vfix/kfold5_station_criteria_bundle.rds"
+bundle_path    <- "fits_edsm_countfix/kfold5_station_criteria_bundle.rds"
 
 kfold_bundle <- list()
 for (n in fit_nums) {
-  fpath <- sprintf("fits_edsm_Vfix/fit_edsm_%d.rds", n)
+  fpath <- sprintf("fits_edsm_countfix/fit_edsm_%d.rds", n)
   if (!file.exists(fpath)) next
   nm <- paste0("fit_edsm_", n)
   crit <- tryCatch({
@@ -372,7 +381,7 @@ for (n in fit_nums) {
   if (!is.null(crit)) kfold_bundle[[nm]] <- crit
 }
 
-if (!dir.exists("fits_edsm_Vfix")) dir.create("fits_edsm_Vfix")
+if (!dir.exists("fits_edsm_countfix")) dir.create("fits_edsm_countfix")
 saveRDS(kfold_bundle, bundle_path)
 cat("bundled", length(kfold_bundle), "of", length(fit_nums), "fits ->", bundle_path, "\n")
 ```
@@ -382,7 +391,7 @@ cat("bundled", length(kfold_bundle), "of", length(fit_nums), "fits ->", bundle_p
 K-fold model comparison from the bundle (fast, re-runnable, never touches the big fits).
 ########################################
 ```{r compare-kfold, eval=FALSE}
-bundle_path  <- "fits_edsm_Vfix/kfold5_station_criteria_bundle.rds"
+bundle_path  <- "fits_edsm_countfix/kfold5_station_criteria_bundle.rds"
 kfold_bundle <- Filter(Negate(is.null), readRDS(bundle_path))
 
 if (length(kfold_bundle) < 2) {
@@ -395,6 +404,6 @@ print(kfold_comparisons_catch_u75)
 
 write.csv(
   as.data.frame(kfold_comparisons_catch_u75),
-  "fits_edsm_Vfix/fit_edsm_topmods_catch_kfold5_station_comparisons.csv"
+  "fits_edsm_countfix/fit_edsm_topmods_catch_kfold5_station_comparisons.csv"
 )
 ```

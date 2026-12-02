@@ -50,15 +50,15 @@ library(lubridate)
 ```{r file-index}
 # Which reported model set to diagnose. Knit once per set:
 #   "tps"    -> TPS catch,       fits_tps_wq_Vfix/fit_tps_wq0..13      (PSIS-LOO set)
-#   "edsm"   -> EDSM catch,      fits_edsm_Vfix/fit_edsm_0..21         (grouped K-fold set)
+#   "edsm"   -> EDSM catch,      fits_edsm_countfix/fit_edsm_0..21     (grouped K-fold set; count-corrected)
 #   "tps_fl" -> TPS fork length, fits_tps_fl_kfold/fit_tps_fl_1..19    (LOSO K-fold set)
 SURVEY <- "tps"
 
 cfg <- switch(SURVEY,
   tps    = list(dir = "fits_tps_wq_Vfix",  root = "fit_tps_wq",  nums = 0:13,
                 dat = "data/tow_12_6_tps_wq_nona.csv"),
-  edsm   = list(dir = "fits_edsm_Vfix",    root = "fit_edsm_",   nums = 0:21,
-                dat = "data/tow_12_6_edsm_wq_nona.csv"),
+  edsm   = list(dir = "fits_edsm_countfix", root = "fit_edsm_",  nums = 0:21,
+                dat = "data/tow_12_6_edsm_wq_nona_countfix.csv"),
   tps_fl = list(dir = "fits_tps_fl_kfold", root = "fit_tps_fl_", nums = 1:19,
                 dat = "data/tps_forklength_data.csv"),
   stop("SURVEY must be 'tps', 'edsm' or 'tps_fl'"))

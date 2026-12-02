@@ -48,7 +48,7 @@ The three sets and the predictive criterion behind their ELPD:
 | folder                | criterion (ELPD)                                  |
 |-----------------------|---------------------------------------------------|
 | `fits_tps_wq_Vfix/`   | PSIS-LOO with moment matching                     |
-| `fits_edsm_Vfix/`     | grouped K-fold CV on `(1 | StationCode)`          |
+| `fits_edsm_countfix/` | grouped K-fold CV on `(1 | StationCode)`          |
 | `fits_tps_fl_kfold/`  | grouped K-fold CV on `(1 | StationCode)`          |
 
 Stacking weights are recomputed here **exactly** the way `Ensemble_cod_effect_plots_kfold.Rmd`
@@ -277,10 +277,11 @@ read_comparison <- function(path) {
 ## --- EDSM: K-fold, weights from the pre-bundled criteria (no fits loaded) ----
 edsm_nums  <- 0:21
 edsm_fits  <- paste0("fit_edsm_", edsm_nums)
-edsm_bundle <- readRDS("fits_edsm_Vfix/kfold5_station_criteria_bundle.rds")
+# EDSM refit on the count-corrected n_l_75 (Dec 2026); same station folds as before.
+edsm_bundle <- readRDS("fits_edsm_countfix/kfold5_station_criteria_bundle.rds")
 edsm_crit   <- edsm_bundle[edsm_fits]                       # named, full set
 w_edsm      <- stacking_weights_from_criteria(edsm_crit)
-comp_edsm   <- read_comparison("fits_edsm_Vfix/fit_edsm_topmods_catch_kfold5_station_comparisons.csv")
+comp_edsm   <- read_comparison("fits_edsm_countfix/fit_edsm_topmods_catch_kfold5_station_comparisons.csv")
 
 ## --- TPS fork length: K-fold, weights from the lightweight kfold sidecars ----
 fl_nums   <- 1:19

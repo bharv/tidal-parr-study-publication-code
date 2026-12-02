@@ -12,8 +12,8 @@ output:
 > drawn on a TIGERweb vector water basemap (downloaded and cached on first run; see also
 > `00_data/00_download_web_data.R`).
 >
-> **Inputs.** `data/tow_12_6_tps_wq_nona.csv`, `data/tow_12_6_edsm_wq_nona.csv`,
-> `data/All_Surveys_Combined_v7.3.csv` (Rip Rap reference tows only),
+> **Inputs.** `data/tow_12_6_tps_wq_nona.csv`, `data/tow_12_6_edsm_wq_nona_countfix.csv`,
+> `data/All_Surveys_Combined_v7.3_countfix.csv` (Rip Rap reference tows only),
 > `data/spatial/delta_hydro_tiger.rds`.
 > **Outputs.** `output_figs/TPS_edge_type_map.*`, `output_figs/TPS_EDSM_waterbody_map.*`.
 
@@ -33,7 +33,7 @@ find_repo_root <- function(path = getwd()) {
 knitr::opts_knit$set(root.dir = find_repo_root())
 ```
 Two journal-format figures built from the modelled tow data
-(`data/tow_12_6_tps_wq_nona.csv`, `data/tow_12_6_edsm_wq_nona.csv`):
+(`data/tow_12_6_tps_wq_nona.csv`, `data/tow_12_6_edsm_wq_nona_countfix.csv`):
 
 * **`TPS_edge_type_map.*`** — 174 mm wide, six faceted panels (one per edge type),
   8 pt type throughout, in-panel corner labels, hairline black dividers.
@@ -44,7 +44,7 @@ Both are sized so the panels fill the stated width exactly: the figure height is
 derived from the map's own aspect ratio, so there are no white letterbox bands
 on the sides.
 
-Rip Rap tows come from `data/All_Surveys_Combined_v7.3.csv` rather than the model
+Rip Rap tows come from `data/All_Surveys_Combined_v7.3_countfix.csv` rather than the model
 data — all 8 were dropped when the modelling dataset was built (none of their
 station codes or coordinates appear in `tow_12_6_tps_wq_nona.csv`). They are
 mapped in the last panel for reference only; note this in the figure caption.
@@ -131,11 +131,11 @@ tps <- read_csv("data/tow_12_6_tps_wq_nona.csv", show_col_types = FALSE) %>%
                        "Open Shoal"          = "Shoal",
                        "Emergent Vegitation" = "Emergent Vegetation"))
 
-edsm <- read_csv("data/tow_12_6_edsm_wq_nona.csv", show_col_types = FALSE) %>%
+edsm <- read_csv("data/tow_12_6_edsm_wq_nona_countfix.csv", show_col_types = FALSE) %>%
   mutate(waterbody = recode_wb(habitat2020))
 
 # Rip Rap: not in the model dataset, pulled from the full survey compilation.
-riprap <- read_csv("data/All_Surveys_Combined_v7.3.csv",
+riprap <- read_csv("data/All_Surveys_Combined_v7.3_countfix.csv",
                    show_col_types = FALSE, guess_max = 50000) %>%
   filter(Survey == "TPS", Edge_Type == "Riprap") %>%
   transmute(Station_Latitude, Station_Longitude, edge = "Rip Rap") %>%

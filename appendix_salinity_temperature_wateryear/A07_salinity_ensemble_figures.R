@@ -12,12 +12,12 @@
 # 05_figures/main_text_ensemble_figures.Rmd:
 #   1. CACHE (slow, ~20-30 min, once): stream every fit, keep its b_* draws +
 #      predictive criterion and accumulate the stacked conditional effects
-#      -> cache/sal_fast_figure_cache_kfold.rds
+#      -> cache/sal_fast_figure_cache_kfold_countfix.rds
 #   2. RENDER (~1 min): draw both figures from the cache.
 # Set REBUILD_CACHE <- TRUE to force stage 1 after refitting.
 #
 # EDSM salinity is back-transformed to psu with the mean/SD of the CORRECTED
-# salinity (data/tow_12_6_edsm_wq_salfix.csv), never the original column.
+# salinity (EDSM_SALFIX, data/tow_12_6_edsm_wq_salfix_countfix.csv), never the original column.
 #
 # Outputs: output_figs_appendix/sal_combined_TPS_EDSM_conditional_effects_origscale_kfold.*
 #          output_figs_appendix/sal_combined_TPS_EDSM_butterfly_forest_alt4_kfold.*
@@ -30,7 +30,7 @@ source_rmd_chunks(NB_FIGS, c("setup", "raw-data", "fit-registry", "helpers", "co
                              "origscale-inputs", "butterfly-alt4-fn", "alt4-inputs"))
 
 REBUILD_CACHE <- FALSE
-SAL_CACHE     <- "cache/sal_fast_figure_cache_kfold.rds"
+SAL_CACHE     <- "cache/sal_fast_figure_cache_kfold_countfix.rds"   # EDSM count-corrected fits
 
 # ---- expanded model sets ---------------------------------------------------------------
 edsm_nums            <- 0:26
@@ -106,20 +106,8 @@ tps_z_stats_origscale  <- fc$tps_z
 edsm_z_stats_origscale <- fc$edsm_z
 ci <- combined_cond_plot_inputs_origscale    # output path above, layout from the cache build
 
-# (a) combined conditional effects, original units
-ens <- combined_cond_effects_plot_cached(
-  tps_result = cond_catch$tps_result, edsm_result = cond_catch$edsm_result,
-  wide_y_params = ci$wide_y_params, narrow_y_params = ci$narrow_y_params,
-  param_labels = ci$param_labels, y_axis_label = ci$y_axis_label,
-  tps_title = ci$tps_title, edsm_title = ci$edsm_title, main_title = ci$main_title,
-  show_facet_subtitles = ci$show_facet_subtitles, legend_position = ci$legend_position,
-  tps_z_stats = tps_z_stats_origscale, edsm_z_stats = edsm_z_stats_origscale,
-  facet_spec = ci$facet_spec)
-of <- ci$output_file
-ggsave(paste0(of, ".pdf"),  ens, device = "pdf",  width = 6.5, height = 13)
-ggsave(paste0(of, ".tiff"), ens, device = "tiff", dpi = 600, compression = "lzw", width = 6.5, height = 13)
-ggsave(paste0(of, "_preview.png"), ens, device = "png", dpi = 150, width = 6.5, height = 13)
-
+# The butterfly is drawn BEFORE the conditional-effects figure: drawing the CE figure first
+# has been seen to corrupt the butterfly's marquee x-axis labels in the same R session.
 # (b) butterfly coefficient forest, alt4 layout, salinity row inserted after Secchi
 combined_param_labels <- c(combined_param_labels, "b_salinity_z" = "Salinity")
 combined_preferred_param_order <- append(combined_preferred_param_order, "b_salinity_z",
@@ -162,3 +150,20 @@ ggsave(paste0(bi$output_file, ".tiff"), bf, device = "tiff", dpi = bi$output_dpi
        width = bi$output_width, height = bi$output_height)
 ggsave(paste0(bi$output_file, "_preview.png"), bf, device = "png", dpi = 200,
        width = bi$output_width, height = bi$output_height)
+
+# (a) combined conditional effects, original units
+ens <- combined_cond_effects_plot_cached(
+  tps_result = cond_catch$tps_result, edsm_result = cond_catch$edsm_result,
+  wide_y_params = ci$wide_y_params, narrow_y_params = ci$narrow_y_params,
+  param_labels = ci$param_labels, y_axis_label = ci$y_axis_label,
+  tps_title = ci$tps_title, edsm_title = ci$edsm_title, main_title = ci$main_title,
+  show_facet_subtitles = ci$show_facet_subtitles, legend_position = ci$legend_position,
+  tps_z_stats = tps_z_stats_origscale, edsm_z_stats = edsm_z_stats_origscale,
+  facet_spec = ci$facet_spec,
+  # rug of observed tows, as in the main-text figure (EDSM: corrected-salinity file, so the
+  # salinity panel's ticks use the corrected salinity_z)
+  tps_rug_data = tow_12_6_tps_wq_nona, edsm_rug_data = edsm_salfix)
+of <- ci$output_file
+ggsave(paste0(of, ".pdf"),  ens, device = "pdf",  width = 6.5, height = 13)
+ggsave(paste0(of, ".tiff"), ens, device = "tiff", dpi = 600, compression = "lzw", width = 6.5, height = 13)
+ggsave(paste0(of, "_preview.png"), ens, device = "png", dpi = 150, width = 6.5, height = 13)

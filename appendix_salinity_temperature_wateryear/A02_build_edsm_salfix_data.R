@@ -1,7 +1,7 @@
 # =============================================================================
 # A02_build_edsm_salfix_data.R
 # -----------------------------------------------------------------------------
-# Builds data/tow_12_6_edsm_wq_salfix.csv: the EDSM model frame with a CORRECTED
+# Builds EDSM_SALFIX (data/tow_12_6_edsm_wq_salfix_countfix.csv): the EDSM model frame with a CORRECTED
 # salinity column and a temperature z-score, for appendix EDSM fits 22-27.
 #
 # Why: EDSM reports specific conductivity (uS/cm). The original frame
@@ -9,7 +9,7 @@
 # mS/cm, so its Salinity / salinity_z are wrong. No main-text model uses salinity,
 # so the published frame is left untouched; this script writes a separate file.
 #
-# What changes vs data/tow_12_6_edsm_wq_nona.csv (and nothing else):
+# What changes vs data/tow_12_6_edsm_wq_nona_countfix.csv (and nothing else):
 #   Salinity       recomputed with PSS-78 (oce::swSCTp) from raw conductivity
 #                  rejoined on SampleDate|StationCode|TowNumber, uS/cm -> mS/cm;
 #                  3 physically impossible readings (> 35 psu: sensor failures at
@@ -24,9 +24,9 @@
 # asserted to match the cached station fold vector, so fits 22-27 stay
 # ELPD-comparable with fits 0-21.
 #
-# Inputs : data/tow_12_6_edsm_wq_nona.csv, data/All_Surveys_Combined_v7.3.csv,
-#          fits_edsm_Vfix/kfold5_station_folds.rds
-# Output : data/tow_12_6_edsm_wq_salfix.csv   (refuses to overwrite)
+# Inputs : data/tow_12_6_edsm_wq_nona_countfix.csv, data/All_Surveys_Combined_v7.3_countfix.csv
+#          (the count-corrected files; see the repository README), <FIT_EDSM>/kfold5_station_folds.rds
+# Output : EDSM_SALFIX = data/tow_12_6_edsm_wq_salfix_countfix.csv   (refuses to overwrite)
 # Cost   : seconds
 # =============================================================================
 
@@ -36,11 +36,11 @@ suppressMessages({library(dplyr); library(readr); library(oce)})
 OUT <- Sys.getenv("SALFIX_OUT", EDSM_SALFIX)   # env var only used to test-build elsewhere
 if (file.exists(OUT)) stop(OUT, " already exists; delete it first to rebuild.")
 
-e0 <- read_csv("data/tow_12_6_edsm_wq_nona.csv", show_col_types = FALSE)
+e0 <- read_csv("data/tow_12_6_edsm_wq_nona_countfix.csv", show_col_types = FALSE)
 e  <- e0 %>% select(-any_of("...1"))
 
 # --- 1. rejoin raw specific conductivity on a real key ----------------------------
-src <- read_csv("data/All_Surveys_Combined_v7.3.csv", show_col_types = FALSE) %>%
+src <- read_csv("data/All_Surveys_Combined_v7.3_countfix.csv", show_col_types = FALSE) %>%
   filter(Survey == "EDSM") %>%
   select(SampleDate, StationCode, TowNumber, Specific_Conductivity,
          Temperature_src = Temperature)

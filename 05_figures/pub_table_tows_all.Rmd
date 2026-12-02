@@ -1,5 +1,5 @@
 ---
-title: "Effort and catch summary table"
+title: "Effort and catch summary table (TPS, EDSM, SKT)"
 output:
   html_document:
     toc: true
@@ -8,10 +8,15 @@ output:
 
 > **Pipeline step 05 — effort / catch summary table.**
 >
-> **Purpose.** Rebuilds the survey × water-year effort and catch table directly from the combined
-> tow file (EDSM and TPS, WY2017–2021, December–June).
+> **Purpose.** Builds the survey × water-year effort and catch table (TPS, EDSM and SKT,
+> WY2017–2021, December–June) from the count-corrected combined tow file, and cross-checks every
+> EDSM and SKT tow against the fish-level sources.
 >
-> **Input.** `data/All_Surveys_Combined_v7.3.csv`. **Output.** `output_figs/pub_table_tows_all.csv`.
+> **Input.** `data/All_Surveys_Combined_v7.3_countfix.csv` (corrected survey compilation),
+> `data/EDSM_KDTR.csv`, `appendix_skt_kodiak_trawl/data/csv_export/` (SKT database export),
+> `appendix_skt_kodiak_trawl/data/skt_tow_model_data.csv` (SKT station list).
+> **Output.** `output_figs/pub_table_tows_all_v7.3_countfix_skt.csv` (full survey record) and
+> `output_figs/pub_table_catch_models.csv` (tows and catch used by each main-text model set).
 
 ```{r project-root, include=FALSE}
 # Every path in this notebook (data/, fits_*/, output_figs/, cache/) is relative to the
@@ -28,59 +33,148 @@ find_repo_root <- function(path = getwd()) {
 }
 knitr::opts_knit$set(root.dir = find_repo_root())
 ```
-Reproduces `output_figs/pub_table_tows_all.csv` (survey x water-year effort/catch
-summary) directly from `data/All_Surveys_Combined_v7.3.csv`.
+Rebuilds the survey x water-year effort/catch table from the **count-corrected**
+`data/All_Surveys_Combined_v7.3_countfix.csv` and adds the **SKT** rows the earlier
+table (`output_figs/pub_table_tows_all_v7.3_rebuild.csv`) lacked.
 
-Scope: EDSM and TPS only, water years 2017-2021, months December-June (the
-Dec-Jun parr-migration window used throughout the analysis -- this is what makes
-the EDSM tow counts match the published table).
+Why the cross-checks below: the superseded release `All_Surveys_Combined_v7.3.csv` built the
+length-derived columns (`N_Meas`, `n_l_*`) by counting fork-length rows rather than fish, so
+EDSM and SKT fish of one length in one tow collapsed to one. The corrected release read here
+fixes that; this notebook verifies it tow by tow against the fish-level sources so a stale
+column cannot pass silently. `Chinook_Salmon_Catch` and TPS were never affected.
+
+Scope: water years 2017-2021, December-June (the parr-migration window used throughout).
+SKT is restricted to the 16 study-area stations used by the SKT catch models
+(`appendix_skt_kodiak_trawl/data/skt_tow_model_data.csv`). The full SKT record (WY2002-2023) has its
+own table in the SKT appendix.
 
 ```{r setup, message=FALSE}
 library(tidyverse)
 ```
 
-Load data. The file has a UTF-8 BOM, so the first column name comes in as
-`ï..Survey` / `﻿Survey` depending on the reader; fix it explicitly.
-
 ```{r load}
-all_surveys <- read.csv("data/All_Surveys_Combined_v7.3.csv",
-                        stringsAsFactors = FALSE)
-names(all_surveys)[1] <- "Survey"
+all_surveys <- read.csv("data/All_Surveys_Combined_v7.3_countfix.csv",
+                        stringsAsFactors = FALSE, check.names = FALSE)
+names(all_surveys)[1] <- "Survey"      # UTF-8 BOM guard
 
-dim(all_surveys)
-```
+skt_stations <- read_csv("appendix_skt_kodiak_trawl/data/skt_tow_model_data.csv",
+                         show_col_types = FALSE, col_types = cols(StationCode = "c")) %>%
+  distinct(StationCode) %>% pull()
+stopifnot(length(skt_stations) == 16)
 
-Filter to the surveys, water years, and months of interest.
-
-```{r filter}
 migration_months <- c(12, 1, 2, 3, 4, 5, 6)
 
 tows <- all_surveys %>%
-  filter(Survey %in% c("EDSM", "TPS"),
+  mutate(StationCode = as.character(StationCode)) %>%
+  filter(Survey %in% c("TPS", "EDSM", "SKT"),
          Water_Year >= 2017, Water_Year <= 2021,
-         Month %in% migration_months) %>%
+         Month %in% migration_months,
+         Survey != "SKT" | StationCode %in% skt_stations) %>%
   # n_l_75 is NA when no fish were measured; those tows caught no <75 mm fish
-  mutate(n_l_75 = replace_na(n_l_75, 0))
+  mutate(n_l_75 = replace_na(n_l_75, 0),
+         N_Meas = replace_na(N_Meas, 0))
 
-tows %>% count(Survey, Water_Year)
+tows %>% count(Survey, Water_Year) %>% pivot_wider(names_from = Survey, values_from = n)
+stopifnot(sum(tows$Survey == "SKT") == 416, !anyNA(tows$Volume))
 ```
 
-Summarise. CPUE is pooled over the whole water year -- sum of catch divided by
-sum of volume -- and scaled by 10,000 (fish per 10,000 m^3), which is the scale
-used in the published table. Detections are tows with nonzero
-`Chinook_Salmon_Catch` **or** nonzero `n_l_75`.
+## Cross-checks against the fish-level sources
 
-For TPS there is one row per StationCode, so Sites == Tows. For EDSM each site
-was towed several times, so Sites counts distinct StationCodes and Tows counts
-rows.
+The compiled table must agree with the authoritative fish-level data, tow by tow, so a
+stale column cannot pass silently.
+
+**EDSM vs the EDI Kodiak table** (`data/EDSM_KDTR.csv`, one row per fork length with a
+`Count`; FL 0/NA = unmeasured).
+
+```{r check-edsm}
+kdtr <- read_csv("data/EDSM_KDTR.csv", show_col_types = FALSE, guess_max = 1e6) %>%
+  filter(CommonName == "Chinook Salmon") %>%
+  mutate(SampleDate = format(as.Date(SampleDate), "%m/%d/%Y"),
+         fl = replace_na(ForkLength, 0)) %>%
+  group_by(SampleDate, StationCode, TowNumber) %>%
+  summarise(k_catch = sum(Count), k_meas = sum(Count[fl > 0]),
+            k_small = sum(Count[fl > 0 & fl < 75]), .groups = "drop")
+
+edsm_chk <- tows %>% filter(Survey == "EDSM") %>%
+  left_join(kdtr, by = c("SampleDate", "StationCode", "TowNumber")) %>%
+  mutate(across(starts_with("k_"), ~ replace_na(.x, 0)))
+edsm_chk %>% summarise(tows = n(),
+                       catch_mismatch = sum(Chinook_Salmon_Catch != k_catch),
+                       meas_mismatch  = sum(N_Meas != k_meas),
+                       lt75_mismatch  = sum(n_l_75 != k_small))
+stopifnot(all(edsm_chk$Chinook_Salmon_Catch == edsm_chk$k_catch),
+          all(edsm_chk$n_l_75 == edsm_chk$k_small),
+          all(edsm_chk$N_Meas == edsm_chk$k_meas))
+```
+
+**SKT vs the CDFW SKT database** (`SKT.accdb`, Oct 2024 release, exported to
+`appendix_skt_kodiak_trawl/data/csv_export/`; `tblFishInfo` is one row per fish, `OrganismCode == 9`
+is Chinook, ForkLength 0/NA = unmeasured). Joined by station + date; none of the 416 tows
+shares a station-date with another compiled tow, so the join is one-to-one.
+
+```{r check-skt}
+exp_dir <- "appendix_skt_kodiak_trawl/data/csv_export"
+samp  <- read_csv(file.path(exp_dir, "tblSample.csv"), show_col_types = FALSE,
+                  col_types = cols(.default = "c")) %>%
+  transmute(SampleRowID, StationCode = Station,
+            date = as.Date(sub(" .*", "", SampleDate), "%m/%d/%y"))
+catch <- read_csv(file.path(exp_dir, "tblCatch.csv"), show_col_types = FALSE,
+                  col_types = cols(.default = "c")) %>%
+  filter(OrganismCode == "9") %>%
+  transmute(CatchRowID, SampleRowID, Catch = as.numeric(Catch))
+fish  <- read_csv(file.path(exp_dir, "tblFishInfo.csv"), show_col_types = FALSE,
+                  col_types = cols(.default = "c")) %>%
+  transmute(CatchRowID, fl = replace_na(suppressWarnings(as.numeric(ForkLength)), 0)) %>%
+  inner_join(catch %>% select(CatchRowID, SampleRowID), by = "CatchRowID")
+
+db <- samp %>%
+  left_join(catch %>% group_by(SampleRowID) %>% summarise(db_catch = sum(Catch)),
+            by = "SampleRowID") %>%
+  left_join(fish %>% group_by(SampleRowID) %>%
+              summarise(db_meas = sum(fl > 0), db_small = sum(fl > 0 & fl < 75)),
+            by = "SampleRowID") %>%
+  mutate(across(starts_with("db_"), ~ replace_na(.x, 0))) %>%
+  group_by(StationCode, date) %>%
+  summarise(db_tows = n(), across(starts_with("db_"), sum), .groups = "drop")
+
+skt_chk <- tows %>% filter(Survey == "SKT") %>%
+  mutate(date = as.Date(SampleDate, "%m/%d/%Y")) %>%
+  left_join(db, by = c("StationCode", "date"))
+skt_chk %>% summarise(tows = n(), unmatched = sum(is.na(db_tows)),
+                      multi_db_tows = sum(db_tows > 1, na.rm = TRUE),
+                      catch_mismatch = sum(Chinook_Salmon_Catch != db_catch, na.rm = TRUE),
+                      meas_mismatch  = sum(N_Meas != db_meas, na.rm = TRUE),
+                      lt75_mismatch  = sum(n_l_75 != db_small, na.rm = TRUE),
+                      catch = sum(Chinook_Salmon_Catch), measured = sum(N_Meas),
+                      lt75 = sum(n_l_75))
+stopifnot(!anyNA(skt_chk$db_tows),
+          all(skt_chk$Chinook_Salmon_Catch == skt_chk$db_catch),
+          all(skt_chk$N_Meas == skt_chk$db_meas),
+          all(skt_chk$n_l_75 == skt_chk$db_small))
+```
+
+The SKT `Catch < 75mm` total (139) also equals the response of the SKT catch models,
+`n_l_75_exp` in `appendix_skt_kodiak_trawl/data/skt_tow_model_data.csv` (the subsampling expansion of
+the collapsed counts reproduces the database exactly on all 416 tows).
+
+```{r check-skt-model}
+skt_model <- read_csv("appendix_skt_kodiak_trawl/data/skt_tow_model_data.csv", show_col_types = FALSE,
+                      col_types = cols(StationCode = "c"))
+stopifnot(sum(skt_model$n_l_75_exp) == sum(skt_chk$n_l_75))
+c(model_n_l_75_exp = sum(skt_model$n_l_75_exp), table_catch_lt75 = sum(skt_chk$n_l_75))
+```
+
+## Summaries
+
+CPUE is pooled over the whole water year: sum of catch / sum of volume x 10,000 (fish per
+10,000 m^3). Detections are tows with nonzero `Chinook_Salmon_Catch` **or** nonzero
+`n_l_75`. `Catch < 75mm` counts **measured** fish < 75 mm.
+
+For TPS there is one row per StationCode, so Sites == Tows. EDSM sites are GRTS draws
+(distinct StationCodes, towed several times each). SKT sites are the 16 fixed stations.
 
 ```{r summarise}
 cpue_scale <- 10000
-
-# One place that defines every metric, so single-year rows and multi-year
-# rollups are guaranteed to be computed identically. CPUE is always
-# sum(catch) / sum(Volume) over whatever rows are passed in -- never an
-# average of per-year CPUEs.
 summarise_tows <- function(df) {
   df %>%
     summarise(
@@ -102,105 +196,68 @@ by_year <- tows %>%
   transmute(Survey, water_year = as.character(Water_Year),
             row_type = "year", across(Sites:`CPUE < 75mm`))
 
-by_year
-```
-
-### Multi-year rollup rows
-
-Pooled across the years in each range: catch and Volume are summed over all
-tows in the range *first*, then divided -- so these CPUEs are volume-weighted
-totals, not averages of the yearly CPUEs shown above.
-
-Edit `rollup_spec` to change which ranges get a row.
-
-```{r rollups}
-# TPS ran 2018-2021; EDSM ran 2017-2021. First two rows cover the years the two
-# surveys overlap (2018-2021) so they are directly comparable; the third adds
-# EDSM's extra 2017 season for its full-span total.
 rollup_spec <- tibble::tribble(
   ~Survey, ~year_from, ~year_to,
   "TPS",         2018,     2021,
   "EDSM",        2018,     2021,
-  "EDSM",        2017,     2021
+  "EDSM",        2017,     2021,
+  "SKT",         2018,     2021,
+  "SKT",         2017,     2021
 )
 
 rollups <- rollup_spec %>%
   purrr::pmap_dfr(function(Survey, year_from, year_to) {
     tows %>%
-      filter(Survey == !!Survey,
-             Water_Year >= year_from, Water_Year <= year_to) %>%
+      filter(Survey == !!Survey, Water_Year >= year_from, Water_Year <= year_to) %>%
       summarise_tows() %>%
-      transmute(Survey = !!Survey,
-                water_year = paste0(year_from, "-", year_to),
+      transmute(Survey = !!Survey, water_year = paste0(year_from, "-", year_to),
                 row_type = "multi-year", across(Sites:`CPUE < 75mm`))
   })
 
-rollups
-```
-
-Sanity check: the count columns in a rollup should equal the sum of the
-per-year rows it covers, while CPUE should *not* equal the mean of the yearly
-CPUEs (it is volume-weighted).
-
-```{r rollup-check}
-purrr::pmap_dfr(rollup_spec, function(Survey, year_from, year_to) {
-  yrs <- by_year %>%
-    filter(Survey == !!Survey, water_year %in% as.character(year_from:year_to))
-  rol <- rollups %>%
-    filter(Survey == !!Survey, water_year == paste0(year_from, "-", year_to))
-  tibble::tibble(
-    Survey = Survey, range = paste0(year_from, "-", year_to),
-    tows_match   = sum(yrs$Tows)  == rol$Tows,
-    sites_match  = sum(yrs$Sites) == rol$Sites,
-    catch_match  = sum(yrs$`Total Catch`) == rol$`Total Catch`,
-    det_match    = sum(yrs$Detections) == rol$Detections,
-    pooled_CPUE  = rol$CPUE,
-    mean_of_yrly = mean(yrs$CPUE)
-  )
-})
-```
-
-Combine, placing each survey's rollup rows directly beneath its yearly rows.
-
-```{r combine}
 pub_table <- bind_rows(by_year, rollups) %>%
-  arrange(factor(Survey, levels = c("TPS", "EDSM")),
+  arrange(factor(Survey, levels = c("TPS", "EDSM", "SKT")),
           factor(row_type, levels = c("year", "multi-year")),
           water_year)
-
 pub_table
 ```
 
-Compare against the original file.
+Rollup counts equal the sum of the yearly rows they cover (Sites too for TPS and EDSM,
+whose StationCodes never repeat across years; SKT's 16 fixed stations do repeat).
 
-```{r compare}
-orig <- read.csv("output_figs/pub_table_tows_all.csv", check.names = FALSE)
-
-check <- orig %>%
-  rename_with(~ paste0(.x, "_orig"), -c(Survey, water_year)) %>%
-  mutate(water_year = as.character(water_year)) %>%
-  left_join(filter(pub_table, row_type == "year"), by = c("Survey", "water_year"))
-
-# absolute difference in every numeric column
-check %>%
-  transmute(Survey, water_year,
-            d_Sites      = Sites      - Sites_orig,
-            d_Tows       = Tows       - Tows_orig,
-            d_Det        = Detections - Detections_orig,
-            d_Catch      = `Total Catch` - `Total Catch_orig`,
-            d_CPUE       = CPUE       - CPUE_orig,
-            d_Det75      = `Detections < 75mm` - `Detections < 75mm_orig`,
-            d_Catch75    = `Catch < 75mm` - `Catch < 75mm_orig`,
-            d_CPUE75     = `CPUE < 75mm` - `CPUE < 75mm_orig`)
+```{r rollup-check}
+purrr::pmap_dfr(rollup_spec, function(Survey, year_from, year_to) {
+  yrs <- by_year %>% filter(Survey == !!Survey, water_year %in% as.character(year_from:year_to))
+  rol <- rollups %>% filter(Survey == !!Survey, water_year == paste0(year_from, "-", year_to))
+  tibble(Survey, range = paste0(year_from, "-", year_to),
+         tows_match  = sum(yrs$Tows) == rol$Tows,
+         catch_match = sum(yrs$`Total Catch`) == rol$`Total Catch`,
+         det_match   = sum(yrs$Detections) == rol$Detections,
+         lt75_match  = sum(yrs$`Catch < 75mm`) == rol$`Catch < 75mm`)
+}) %>% { stopifnot(all(unlist(select(., ends_with("match"))))); . }
 ```
 
-Everything reproduces exactly except EDSM site counts in WY2017 (123 here vs 124
-published) and WY2018 (194 here vs 193 published). Tow counts, catch, detections
-and all CPUE values match to full printed precision in every year, and no
-alternative site definition tried (lat/long pairs, StationCode x Region,
-StationCode x lat/long) changes those two numbers -- so this looks like drift
-between the data version used for the original table and v7.3, not a difference
-in how sites are counted.
+## Reconcile against the previous tables — every difference
+
+```{r reconcile}
+prev_path <- "output_figs/pub_table_tows_all_v7.3_rebuild.csv"   # table built before the fix
+if (!file.exists(prev_path)) {
+  message("No previous table at ", prev_path, " -- skipping the reconciliation.")
+} else {
+prev <- read.csv(prev_path, check.names = FALSE, colClasses = c(water_year = "character"))
+cols <- c("Sites", "Tows", "Detections", "Total Catch", "CPUE",
+          "Detections < 75mm", "Catch < 75mm", "CPUE < 75mm")
+long <- function(d, nm) d %>% pivot_longer(all_of(cols), names_to = "column", values_to = nm)
+diffs <- full_join(long(prev, "previous"), long(pub_table, "corrected"),
+                   by = c("Survey", "water_year", "row_type", "column")) %>%
+  filter(is.na(previous) | is.na(corrected) | abs(previous - corrected) > 1e-9)
+diffs %>% filter(Survey != "SKT") %>% print(n = Inf)
+cat("SKT rows are new:", sum(pub_table$Survey == "SKT"), "rows\n")
+}
+```
+
+The only non-SKT changes are EDSM `Catch < 75mm` and `CPUE < 75mm` (the count fix).
+TPS is unchanged. Detections are unchanged because the correction added fish only to tows
+that already had fish < 75 mm.
 
 ## Units check: is `Volume` in m^3 or ft^3?
 
@@ -242,10 +299,83 @@ Consistent with this, TPS and EDSM Kodiak tows are the same order of magnitude
 **Conclusion: no unit conversion is needed.** Both surveys report `Volume` in
 m^3, and CPUE in the table is fish per 10,000 m^3.
 
-Write out under a new name so the original is preserved.
-
 ```{r write}
-out_path <- "output_figs/pub_table_tows_all_v7.3_rebuild.csv"
-write.csv(pub_table, out_path, row.names = FALSE)
-out_path
+out_path <- "output_figs/pub_table_tows_all_v7.3_countfix_skt.csv"
+# Never overwrite silently: an existing file must match what this run produced.
+write_or_verify <- function(df, path) {
+  if (file.exists(path)) {
+    tmp <- tempfile(fileext = ".csv"); write.csv(df, tmp, row.names = FALSE)
+    if (!identical(readLines(tmp), readLines(path)))
+      stop(path, " exists and differs from this run -- refusing to overwrite")
+    message(path, " exists and is identical to this run")
+  } else write.csv(df, path, row.names = FALSE)
+  path
+}
+write_or_verify(pub_table, out_path)
+```
+
+## Catch in the main-text model datasets
+
+The table above is the full survey record. The catch models use the rows with complete
+covariates, so their totals are smaller (or, for SKT, slightly different). The table
+below sums, by water year and in total, the tows and catch **actually used** by each
+main-text model set (appendix fits are not included):
+
+| model set | dataset | response |
+|---|---|---|
+| TPS landscape | `data/tow_12_6_tps_nona.csv` | `n_l_75` |
+| TPS water quality | `data/tow_12_6_tps_wq_nona.csv` | `n_l_75` |
+| EDSM | `data/tow_12_6_edsm_wq_nona_countfix.csv` | `n_l_75` (count-corrected) |
+| SKT | `appendix_skt_kodiak_trawl/wy2017_2021_db/data/skt_wy1721db_tow_model_data.csv` | `y` (= `n_l_75` from the SKT database) |
+
+`Tows (full record)` and `Catch < 75mm (full record)` repeat the matching rows of the table
+above so the rows dropped for modelling can be read directly. SKT is the exception: its
+models are built from the SKT database, which holds 14 WY2017-2021 tows at the 16 stations
+that the compiled file lacks, so the SKT model set has *more* tows than the full-record table
+(430 vs 416) while its catch < 75 mm is the same (139).
+
+```{r catch-models}
+model_sets <- tibble::tribble(
+  ~model_set,          ~Survey, ~path,                                                                ~response,
+  "TPS landscape",     "TPS",   "data/tow_12_6_tps_nona.csv",                                         "n_l_75",
+  "TPS water quality", "TPS",   "data/tow_12_6_tps_wq_nona.csv",                                      "n_l_75",
+  "EDSM",              "EDSM",  "data/tow_12_6_edsm_wq_nona_countfix.csv",                            "n_l_75",
+  "SKT",               "SKT",   "appendix_skt_kodiak_trawl/wy2017_2021_db/data/skt_wy1721db_tow_model_data.csv",   "y")
+
+summarise_model <- function(d) {
+  d %>% summarise(Tows = n(), Detections = sum(Chinook_Salmon_Catch > 0 | resp > 0),
+                  `Total Catch` = sum(Chinook_Salmon_Catch),
+                  `Detections < 75mm` = sum(resp > 0), `Catch < 75mm` = sum(resp),
+                  .groups = "drop")
+}
+
+catch_models <- purrr::pmap_dfr(model_sets, function(model_set, Survey, path, response) {
+  d <- read.csv(path, stringsAsFactors = FALSE) %>% mutate(resp = .data[[response]])
+  stopifnot(!anyNA(d$resp), !anyNA(d$Chinook_Salmon_Catch))
+  yrs <- range(d$water_year)
+  bind_rows(
+    d %>% group_by(water_year) %>% summarise_model() %>%
+      mutate(water_year = as.character(water_year), row_type = "year"),
+    d %>% summarise_model() %>%
+      mutate(water_year = paste0(yrs[1], "-", yrs[2]), row_type = "total")) %>%
+    mutate(model_set = model_set, Survey = Survey, .before = 1)
+})
+
+catch_models <- catch_models %>%
+  left_join(pub_table %>% select(Survey, water_year, `Tows (full record)` = Tows,
+                                 `Catch < 75mm (full record)` = `Catch < 75mm`),
+            by = c("Survey", "water_year")) %>%
+  mutate(`Tows dropped` = `Tows (full record)` - Tows,
+         `Catch < 75mm dropped` = `Catch < 75mm (full record)` - `Catch < 75mm`) %>%
+  select(model_set, Survey, water_year, row_type, Tows, Detections, `Total Catch`,
+         `Detections < 75mm`, `Catch < 75mm`, `Tows (full record)`,
+         `Catch < 75mm (full record)`, `Tows dropped`, `Catch < 75mm dropped`)
+
+# the totals each model set is known to use
+tot <- catch_models %>% filter(row_type == "total")
+stopifnot(tot$`Catch < 75mm` == c(84, 76, 343, 139), tot$Tows == c(838, 818, 4241, 430),
+          all(catch_models$Tows[catch_models$Survey != "SKT"] <=
+              catch_models$`Tows (full record)`[catch_models$Survey != "SKT"]))
+catch_models
+write_or_verify(catch_models, "output_figs/pub_table_catch_models.csv")
 ```

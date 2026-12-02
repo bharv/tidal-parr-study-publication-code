@@ -1,0 +1,443 @@
+---
+title: "Daily outflow and Chinook Salmon catch, WY2017-2021 (E&C figure)"
+output: html_notebook
+---
+
+Estuaries & Coasts full-page-width (174 mm) black-and-white figure. Columns are water
+years 2017-2021 sharing axes. The top row is daily outflow, the middle row is the TPS
+catch strip and the bottom row is the EDSM catch strip.
+
+Outputs: `output_figs/outflow_catch_rugs_EC.pdf` (vector, fonts embedded),
+`.tiff` (600 dpi, LZW) and `_preview.png`. Knit from anywhere in the repository (paths resolve from the root), or run the
+chunks in order. Takes a few seconds.
+
+## Figure caption (draft)
+
+> **Fig. X** Daily Net Delta Outflow Index (top row; m³ s⁻¹) and daily Chinook Salmon
+> catch in the Tidal Parr Survey (TPS; middle row) and the Enhanced Delta Smelt
+> Monitoring program (EDSM; bottom row), 1 December to 30 June of water years (WY)
+> 2017–2021. Outflow is the DAYFLOW Net Delta Outflow Index (`OUT`) published by the
+> California Department of Water Resources and retrieved from the California Natural
+> Resources Agency Open Data portal (https://data.cnra.ca.gov/dataset/dayflow; accessed
+> 29 November 2026), converted from ft³ s⁻¹. TPS catch is the catch used in the TPS
+> landscape models. EDSM catch combines the Kodiak trawl catch used in the EDSM models
+> with EDSM 20-mm net catch within the tidal parr study area (Environmental Data
+> Initiative package edi.415). Each hash marks one sampling day with catch, summed over
+> all tows that day. Hashes hanging from the top edge of a strip show fish with fork
+> length (FL) ≥ 75 mm, and hashes rising from the bottom edge show fish with FL < 75 mm.
+> Hash length is log₁₀(catch + 1), read on the right axis, which runs from 0 at each
+> edge to 200 at the strip midline. Black bars mark periods not sampled: all of WY2017
+> for TPS, and April and May of every year for the EDSM Kodiak trawl (EDSM catch in those
+> months is from the 20-mm net only). Only fish with a measured
+> fork length are shown (133 of 134 TPS fish; 418 of 430 EDSM fish); 13 unmeasured fish
+> (1 TPS, 12 EDSM) are excluded.
+
+## Data notes
+
+* **Outflow:** daily Dayflow `OUT` (Net Delta Outflow Index), **not** the 30-day mean.
+  The 30-day trailing mean of this series exactly reproduces the models'
+  `OUT_Moving_Mean_30d` covariate. The file is downloaded automatically if it is missing.
+* **Catch:** the tows used in the fits, `data/tow_12_6_tps_nona.csv` (TPS landscape
+  models) and `data/tow_12_6_edsm_wq_nona_countfix.csv` (EDSM models, count-corrected; catch
+  columns are identical in `_salfix_countfix`). These exclude tows with missing covariates, so they hold 134 of the 135
+  TPS fish and 423 of the 429 EDSM fish caught from Dec to Jun of WY2017-2021 in
+  `All_Surveys_Combined_v7.3_countfix.csv`.
+* **Fork-length split, measured fish only:** `n_l_75` counts *measured* fish < 75 mm.
+  Measured fish ≥ 75 mm = `N_Meas - n_l_75`, where `N_Meas` comes from
+  `All_Surveys_Combined_v7.3_countfix.csv` joined tow by tow (TPS: date + station; EDSM:
+  date + station + tow number; every tow matches exactly once, and the join checks
+  that catch and `n_l_75` agree). **EDSM count correction:** the original compiled file
+  (`All_Surveys_Combined_v7.3.csv`) counted EDSM fork-length ROWS rather than fish
+  (`data/EDSM_KDTR.csv`, edi.415, has one row per fork length with a `Count`), which
+  undercounted `n_l_75` on the model tows (273 vs 343 fish < 75 mm). The `_countfix`
+  files correct this, and the EDSM models were refit to the corrected `n_l_75`
+  (Dec 2026, `fits_edsm_countfix/`). The EDSM counts are still cross-checked tow by tow
+  against the Kodiak table: catch, measured fish and fish < 75 mm agree on every tow.
+  TPS has no plus counts or multi-fish length rows, so its counts stand. Unmeasured fish
+  (1 TPS; 12 EDSM) are left out instead of being counted as ≥ 75 mm.
+* **EDSM 20-mm net:** study-area 20-mm tows from `data/EDSM_20mm.csv` (EDI edi.415
+  rev. 13) are added to the EDSM strip; see the `edsm-20mm` chunk. They add 7 Chinook,
+  all measured and all ≥ 75 mm (1 Jun and 14 Jun 2017, 8 Apr 2020, 23 Apr and
+  27 Apr 2021). These tows were not used in any model.
+* **Not-sampled bars:** TPS has a black bar across all of WY2017 (no TPS sampling).
+* **EDSM Kodiak gap bar:** a black bar from 1 April to 31 May in every water year.
+  EDSM fished no Kodiak trawl tows in April or May in WY2017-2021, anywhere: checked
+  against the full EDI Kodiak table (`data/EDSM_KDTR.csv`, edi.415), whose study-area
+  tows run Dec-Mar each year plus a few June tows in WY2017 (4), WY2020 (27) and
+  WY2021 (37). The model dataset has the same month pattern (no WY2021 June tows).
+  The `edsm-20mm` chunk asserts that the model dataset has no Apr-May tows.
+
+```{r project-root, include=FALSE}
+# Every path in this notebook (data/, output_figs/) is relative to the REPOSITORY ROOT, not to
+# this file's sub-folder. Walk up to the folder holding the .Rproj file. Base R only.
+find_repo_root <- function(path = getwd()) {
+  p <- normalizePath(path)
+  while (!length(list.files(p, pattern = "\\.Rproj$"))) {
+    if (dirname(p) == p) stop("No .Rproj file found above ", path)
+    p <- dirname(p)
+  }
+  p
+}
+knitr::opts_knit$set(root.dir = find_repo_root())
+```
+
+```{r setup, message=FALSE}
+library(tidyverse)
+library(patchwork)
+knitr::opts_knit$set(root.dir = rprojroot::find_rstudio_root_file())
+```
+
+## Tunable knobs
+
+```{r knobs}
+fig_width_mm  <- 174      # E&C full page width
+fig_height_mm <- 72       # ~26 mm of titles/axes + panel rows
+flow_h        <- 20.625   # relative panel heights (~mm): outflow row ...
+strip_h       <- 12.75    # ... and each catch strip
+base_pt       <- 8        # lettering size (Helvetica)
+catch_max     <- 200      # right-axis value where the two halves meet (max daily measured catch 108)
+catch_lab     <- c(0, 10)        # labelled on each half (+ catch_max in the middle)
+catch_tick    <- c(1, 100)       # unlabelled ticks on each half
+rug_pt        <- 0.6      # hash line weight (>= 0.25 pt)
+flow_pt       <- 0.5
+bar_h_mm      <- 0.8      # EDSM Kodiak-gap bar height
+CFS_TO_CMS    <- 0.028316846592
+out_stem      <- "output_figs/outflow_catch_rugs_EC"
+```
+
+## Outflow (Dayflow)
+
+```{r flow}
+dayflow_file <- "data/web_downloads/dayflow/dayflow-results-1997-2025.csv"
+if (!file.exists(dayflow_file)) {
+  dir.create(dirname(dayflow_file), recursive = TRUE, showWarnings = FALSE)
+  download.file(paste0("https://data.cnra.ca.gov/dataset/06ee2016-b138-47d7-9e85-f46fae674536/",
+                       "resource/21c377fe-53b8-4bd6-9e1f-2025221be095/download/",
+                       "dayflow-results-1997-2025.csv"), dayflow_file, mode = "wb")
+}
+
+# Map every date onto one reference season (Dec 1999 - Jun 2000, a leap year) so all
+# panels share an x-axis; non-leap years simply have no Feb 29.
+to_season <- function(d) {
+  m <- as.integer(format(d, "%m")); dd <- as.integer(format(d, "%d"))
+  as.Date(sprintf("%d-%02d-%02d", ifelse(m >= 10, 1999L, 2000L), m, dd))
+}
+wy_of   <- function(d) as.integer(format(d, "%Y")) + (as.integer(format(d, "%m")) >= 10)
+x_lim   <- as.Date(c("1999-12-01", "2000-06-30"))
+years   <- 2017:2021
+surveys <- c("TPS", "EDSM")
+
+flow <- read_csv(dayflow_file, show_col_types = FALSE) %>%
+  transmute(date = as.Date(Date, "%m/%d/%Y"), out_cms = OUT * CFS_TO_CMS) %>%  # DAILY OUT
+  mutate(water_year = wy_of(date), x = to_season(date)) %>%
+  filter(water_year %in% years, x >= x_lim[1], x <= x_lim[2])
+```
+
+## Catch (model datasets, measured fish only)
+
+```{r catch}
+n_meas <- read_csv("data/All_Surveys_Combined_v7.3_countfix.csv", show_col_types = FALSE,
+                   guess_max = 1e5) %>%
+  filter(Survey %in% surveys) %>%
+  transmute(Survey, SampleDate, StationCode, TowNumber,
+            catch_all = Chinook_Salmon_Catch, n_l_75_all = replace_na(n_l_75, 0),
+            N_Meas = replace_na(N_Meas, 0))
+
+# EDSM measured fish by size class from the EDI Kodiak table (edi.415): one row per
+# fork length with a Count of fish (FL 0 / NA = unmeasured). The ORIGINAL combined file's
+# EDSM N_Meas / n_l_75 counted length ROWS, not fish; the _countfix file is corrected, and
+# the KDTR tally below is kept as a tow-by-tow cross-check (it must now agree exactly).
+kdtr <- read_csv("data/EDSM_KDTR.csv", show_col_types = FALSE, guess_max = 1e6) %>%
+  filter(CommonName == "Chinook Salmon") %>%
+  mutate(SampleDate = format(as.Date(SampleDate), "%m/%d/%Y"),
+         fl = replace_na(ForkLength, 0)) %>%
+  group_by(SampleDate, StationCode, TowNumber) %>%
+  summarise(k_catch = sum(Count), k_small = sum(Count[fl > 0 & fl < 75]),
+            k_large = sum(Count[fl >= 75]), .groups = "drop")
+
+read_catch <- function(path, survey) {
+  keys <- if (survey == "TPS") c("SampleDate", "StationCode") else
+    c("SampleDate", "StationCode", "TowNumber")
+  look <- filter(n_meas, Survey == survey)
+  if (survey == "TPS") look <- select(look, -TowNumber)
+  d <- read_csv(path, show_col_types = FALSE, name_repair = "unique_quiet") %>%
+    left_join(look, by = keys, relationship = "many-to-one")
+  stopifnot(!anyNA(d$catch_all),
+            all(d$Chinook_Salmon_Catch == d$catch_all),
+            all(d$n_l_75 == d$n_l_75_all),
+            all(d$N_Meas <= d$Chinook_Salmon_Catch))
+  if (survey == "EDSM") {   # true measured-fish counts from the KDTR table
+    d <- d %>%
+      left_join(kdtr, by = c("SampleDate", "StationCode", "TowNumber")) %>%
+      mutate(across(starts_with("k_"), ~ replace_na(.x, 0)))
+    stopifnot(all(d$k_catch == d$Chinook_Salmon_Catch))   # every tow's catch matches
+    stopifnot(all(d$n_l_75 == d$k_small),                  # countfix agrees with KDTR
+              all(d$N_Meas == d$k_small + d$k_large))
+    d <- mutate(d, n_l_75 = k_small, N_Meas = k_small + k_large)
+  }
+  d %>%
+    transmute(date = as.Date(SampleDate, "%m/%d/%Y"), water_year,
+              small = n_l_75, large = N_Meas - n_l_75,
+              unmeasured = Chinook_Salmon_Catch - N_Meas) %>%
+    group_by(water_year, date) %>%
+    summarise(across(c(small, large, unmeasured), sum), .groups = "drop") %>%
+    mutate(survey = survey)
+}
+catch <- bind_rows(read_catch("data/tow_12_6_tps_nona.csv",     "TPS"),
+                   read_catch("data/tow_12_6_edsm_wq_nona_countfix.csv", "EDSM")) %>%
+  filter(water_year %in% years)
+stopifnot(max(c(catch$small, catch$large)) <= catch_max)
+
+# Numbers quoted in the caption
+catch %>% group_by(survey) %>%
+  summarise(fl_lt75 = sum(small), fl_ge75 = sum(large), measured = fl_lt75 + fl_ge75,
+            unmeasured = sum(unmeasured), total = measured + unmeasured,
+            max_day = max(pmax(small, large)))
+```
+
+## EDSM 20-mm net catch (study area) and gear periods
+
+The EDSM strip combines the Kodiak trawl tows used in the EDSM models with EDSM 20-mm net
+tows inside the tidal parr study area (`data/EDSM_20mm.csv`, EDI package edi.415
+revision 13). A 20-mm tow is in the study area if it falls inside the convex hull of the
+TPS, EDSM and SKT tow locations in `All_Surveys_Combined_v7.3_countfix.csv` (one hull per
+`Region2020` region), computed in UTM 10N. 20-mm tows are the distinct station + date +
+sample time + tow number (tow numbers repeat within a day at some paired-depth stations).
+Only measured 20-mm fish are plotted, as for the other surveys.
+
+```{r edsm-20mm, message=FALSE}
+library(sf)
+
+# Study-area outline: one convex hull per Region2020 region, from all study-area tows.
+study_hulls <- read_csv("data/All_Surveys_Combined_v7.3_countfix.csv", show_col_types = FALSE,
+                        guess_max = 1e5) %>%
+  filter(Survey %in% c("TPS", "EDSM", "SKT")) %>%
+  st_as_sf(coords = c("Station_Longitude", "Station_Latitude"), crs = 4326) %>%
+  st_transform(26910) %>%
+  group_by(Region2020) %>% summarise() %>% st_convex_hull()
+
+e20_raw <- read_csv("data/EDSM_20mm.csv", show_col_types = FALSE, guess_max = 1e6) %>%
+  mutate(date = as.Date(SampleDate),
+         water_year = as.integer(format(date, "%Y")) + (as.integer(format(date, "%m")) >= 10))
+stopifnot(all(e20_raw$MethodCode == "20mm"))
+
+e20_tows <- e20_raw %>%
+  group_by(StationCode, date, SampleTime, TowNumber, water_year, Subregion,
+           Longitude, Latitude) %>%
+  summarise(chinook = sum(Count[CommonName %in% "Chinook Salmon"]), .groups = "drop")
+stopifnot(!anyDuplicated(select(e20_tows, StationCode, date, SampleTime, TowNumber)))
+cat("20-mm tows without coordinates (dropped):", sum(is.na(e20_tows$Longitude)), "\n")
+
+e20_tows <- e20_tows %>%
+  filter(!is.na(Longitude)) %>%
+  st_as_sf(coords = c("Longitude", "Latitude"), crs = 4326, remove = FALSE) %>%
+  st_transform(26910) %>%
+  mutate(in_study_area = lengths(st_within(., study_hulls)) > 0) %>%
+  st_drop_geometry()
+
+in_window <- function(d) to_season(d) >= x_lim[1] & to_season(d) <= x_lim[2]
+e20_fig_tows <- filter(e20_tows, in_study_area, water_year %in% years, in_window(date))
+
+# Study-area 20-mm Chinook, measured fish only (FL missing or 0 = unmeasured)
+e20_catch <- e20_raw %>%
+  filter(CommonName == "Chinook Salmon") %>%
+  semi_join(e20_fig_tows, by = c("StationCode", "date", "SampleTime", "TowNumber")) %>%
+  mutate(fl = replace_na(ForkLength, 0)) %>%
+  group_by(water_year, date) %>%
+  summarise(small = sum(Count[fl > 0 & fl < 75]), large = sum(Count[fl >= 75]),
+            unmeasured = sum(Count[fl == 0]), .groups = "drop") %>%
+  mutate(survey = "EDSM")
+e20_catch   # numbers quoted in the caption
+
+catch <- bind_rows(catch, e20_catch) %>%
+  group_by(survey, water_year, date) %>%
+  summarise(across(c(small, large, unmeasured), sum), .groups = "drop")
+stopifnot(max(c(catch$small, catch$large)) <= catch_max)
+
+# The EDSM bar marks Apr-May, when no Kodiak trawl was fished (see data notes).
+kodiak_months <- read_csv("data/tow_12_6_edsm_wq_nona_countfix.csv", show_col_types = FALSE,
+                          name_repair = "unique_quiet") %>%
+  mutate(m = as.integer(format(as.Date(SampleDate, "%m/%d/%Y"), "%m"))) %>% pull(m)
+stopifnot(!any(kodiak_months %in% 4:5))
+```
+
+## Figure
+
+```{r figure, fig.width = 174/25.4, fig.height = 72/25.4}
+# ---- catch -> strip coordinates (0 = bottom edge, 1 = top edge) -------------
+frac   <- function(n) log10(n + 1) / log10(catch_max + 1)   # 0..1 of a half-strip
+yr_fac <- function(wy) factor(paste("WY", wy), paste("WY", years))
+
+hashes <- catch %>%
+  pivot_longer(c(small, large), names_to = "size", values_to = "n") %>%
+  filter(n > 0) %>%
+  mutate(x = to_season(date), wy = yr_fac(water_year),
+         y0 = ifelse(size == "large", 1, 0),
+         y1 = ifelse(size == "large", 1 - 0.5 * frac(n), 0.5 * frac(n)))
+
+flow <- mutate(flow, wy = yr_fac(water_year))
+
+# Black bars mark periods a survey did not sample: TPS all of WY2017; EDSM Kodiak trawl
+# 1 Apr-31 May every year (xmax = 1 Jun 00:00).
+stopifnot(!any(catch$survey == "TPS" & catch$water_year == 2017))
+bar_rects <- bind_rows(
+  tibble(survey = "TPS", water_year = 2017L, xmin = x_lim[1], xmax = x_lim[2]),
+  tibble(survey = "EDSM", water_year = years,
+         xmin = as.Date("2000-04-01"), xmax = as.Date("2000-06-01"))) %>%
+  mutate(wy = yr_fac(water_year))
+bar_half <- bar_h_mm / 2 / strip_h   # strip y runs 0-1 over ~strip_h mm
+
+# Right-axis breaks: labelled values + unlabelled ticks on both halves, max in middle.
+brk_vals <- c(catch_lab, catch_tick)
+brk_labs <- c(as.character(catch_lab), rep("", length(catch_tick)))
+sec_pos  <- c(1 - 0.5 * frac(brk_vals), 0.5 * frac(brk_vals), 0.5)
+sec_lab  <- c(brk_labs, brk_labs, catch_max)
+
+# ---- plot -------------------------------------------------------------------
+lwd_mm <- function(pt) pt * 25.4 / 72.27   # pt -> ggplot linewidth (mm)
+
+x_scale <- scale_x_date(limits = x_lim, expand = expansion(0),
+                        breaks = seq(as.Date("1999-12-01"), as.Date("2000-06-01"), by = "month"),
+                        labels = function(d) substr(format(d, "%b"), 1, 1))
+
+th <- theme_bw(base_size = base_pt, base_family = "Helvetica") +
+  theme(text = element_text(colour = "black"),
+        axis.text = element_text(colour = "black", size = base_pt),
+        axis.ticks = element_line(colour = "black", linewidth = lwd_mm(0.4)),
+        axis.ticks.length = unit(0.8, "mm"),
+        panel.border = element_rect(colour = "black", fill = NA, linewidth = lwd_mm(0.5)),
+        panel.grid = element_blank(),
+        panel.spacing.x = unit(1.5, "mm"),
+        strip.background = element_blank(),
+        strip.text = element_text(size = base_pt, face = "bold",
+                                  margin = margin(b = 1, unit = "mm")),
+        plot.margin = margin(1, 1, 0.5, 1, "mm"))
+
+p_flow <- ggplot(flow, aes(x, out_cms)) +
+  geom_line(colour = "black", linewidth = lwd_mm(flow_pt)) +
+  facet_grid(. ~ wy) + x_scale +
+  scale_y_continuous(limits = c(0, NA), labels = scales::label_comma(),
+                     expand = expansion(c(0, 0.04))) +
+  labs(x = NULL, y = expression("Outflow Index (m"^3~"s"^-1*")")) +
+  th + theme(axis.text.x = element_blank())
+
+strip_plot <- function(svy, last) {
+  p <- ggplot(filter(hashes, survey == svy)) +
+    geom_segment(aes(x = x, xend = x, y = y0, yend = y1),
+                 colour = "black", linewidth = lwd_mm(rug_pt), lineend = "butt") +
+    # black bars over periods not sampled (added only if any: empty layers break facets)
+    (if (any(bar_rects$survey == svy))
+      geom_rect(data = filter(bar_rects, survey == svy),
+                aes(xmin = xmin, xmax = xmax, ymin = 0.5 - bar_half, ymax = 0.5 + bar_half),
+                fill = "black", colour = NA, inherit.aes = FALSE)) +
+    facet_grid(. ~ wy, drop = FALSE) + x_scale +
+    scale_y_continuous(limits = c(0, 1), expand = expansion(0),
+                       breaks = 0.5, labels = svy,
+                       sec.axis = sec_axis(~ ., breaks = sec_pos, labels = sec_lab,
+                                           name = "Daily catch")) +
+    labs(x = if (last) "Month" else NULL, y = NULL) + th +
+    theme(strip.text = element_blank(),
+          axis.ticks.y.left = element_blank(),
+          axis.text.y.left = element_text(face = "bold", size = base_pt))
+  if (!last) p <- p + theme(axis.text.x = element_blank())
+  p
+}
+
+fig <- p_flow / strip_plot("TPS", FALSE) / strip_plot("EDSM", TRUE) +
+  plot_layout(heights = c(flow_h, strip_h, strip_h), axis_titles = "collect")
+fig
+```
+
+## Export
+
+```{r export}
+stopifnot(fig_height_mm <= 234)   # E&C maximum page height
+dir.create(dirname(out_stem), showWarnings = FALSE)
+w_in <- fig_width_mm / 25.4; h_in <- fig_height_mm / 25.4
+if (capabilities("aqua")) {        # quartz embeds Helvetica on macOS
+  grDevices::quartz(file = paste0(out_stem, ".pdf"), type = "pdf", width = w_in,
+                    height = h_in, bg = "white")
+} else grDevices::cairo_pdf(paste0(out_stem, ".pdf"), width = w_in, height = h_in)
+print(fig); invisible(dev.off())
+ggsave(paste0(out_stem, ".tiff"), fig, width = w_in, height = h_in, dpi = 600,
+       device = ragg::agg_tiff, compression = "lzw", bg = "white")
+ggsave(paste0(out_stem, "_preview.png"), fig, width = w_in, height = h_in, dpi = 300,
+       device = ragg::agg_png, bg = "white")
+cat(sprintf("Saved %s.{pdf,tiff}: %.0f x %.0f mm\n", out_stem, fig_width_mm, fig_height_mm))
+```
+
+## EDSM sampling dates by gear type and water year
+
+Date range of EDSM sampling for each gear type within each water year, WY2017-2021,
+inside the tidal parr study area.
+
+* **Kodiak trawl:** the tows used in the EDSM models (`data/tow_12_6_edsm_wq_nona_countfix.csv`,
+  the same tows as the figure's EDSM strip). Every EDSM tow in the project's compiled
+  data (the model dataset and all 9,263 EDSM tows in `All_Surveys_Combined_v7.3_countfix.csv`) is
+  a Kodiak trawl. Kodiak tows run Dec-Mar every year, plus a few June tows in WY2017
+  and WY2020, and none in April or May, so first-to-last dates below span the
+  Apr-May gap in those two years.
+* **20-mm net:** `data/EDSM_20mm.csv`, the `EDSM_20mm.csv` table from EDI package
+  edi.415 revision 13 (EDSM data 2016-2025; downloaded manually, Nov 2026, because EDI
+  now gates downloads behind a human-verification check). It has one row per tow and
+  species/length record, so tows are the distinct station + date + sample time + tow
+  number (tow numbers repeat within a day at some paired-depth stations), and
+  Chinook catch is the sum of `Count` where `CommonName == "Chinook Salmon"`. These
+  tows were never used in any model or figure.
+* **Study area for the 20-mm tows:** the 20-mm file uses EDSM's own regions, not the
+  project's `Region2020`, so a tow counts as in the study area if its location falls
+  inside the convex hull of the TPS, EDSM and SKT tow locations in
+  `All_Surveys_Combined_v7.3_countfix.csv` (one hull per `Region2020` region: Napa River San
+  Pablo Bay, Suisun West, Suisun East), computed in UTM 10N. Tows with no coordinates
+  are dropped (counted below).
+
+```{r edsm-gear-table}
+# study_hulls, e20_raw and e20_tows are built in the edsm-20mm chunk above.
+gear_summary <- function(d) d %>%
+  summarise(`First date`    = min(date),
+            `Last date`     = max(date),
+            `Sampling days` = n_distinct(date),
+            Tows            = n(),
+            `Chinook catch` = sum(chinook),
+            .groups = "drop")
+
+kodiak <- read_csv("data/tow_12_6_edsm_wq_nona_countfix.csv", show_col_types = FALSE,
+                   name_repair = "unique_quiet") %>%
+  transmute(date = as.Date(SampleDate, "%m/%d/%Y"), water_year, Gear,
+            chinook = Chinook_Salmon_Catch) %>%
+  group_by(`Water year` = water_year, Gear) %>% gear_summary()
+
+net20 <- e20_tows %>%
+  filter(in_study_area, water_year %in% years) %>%
+  group_by(`Water year` = water_year, Gear = "20-mm net") %>% gear_summary()
+
+edsm_gear <- bind_rows(kodiak, net20) %>% arrange(`Water year`, `First date`)
+write_csv(edsm_gear, "output_figs/edsm_gear_date_ranges.csv")
+knitr::kable(edsm_gear, format.args = list(big.mark = ","))
+```
+
+### Chinook Salmon in the EDSM 20-mm net
+
+All Chinook records in the 20-mm file (every year, 2017-2024), flagged for the study
+area and for the figure's water years. Each row is one fish (`Count` is 1 throughout).
+
+```{r edsm-20mm-chinook}
+e20_chinook <- e20_raw %>%
+  filter(CommonName == "Chinook Salmon") %>%
+  left_join(select(e20_tows, StationCode, date, SampleTime, TowNumber, in_study_area),
+            by = c("StationCode", "date", "SampleTime", "TowNumber")) %>%
+  transmute(Date = date, `Water year` = water_year, Subregion, Station = StationCode,
+            Tow = TowNumber, `FL (mm)` = ForkLength, Count, Mark = MarkCode,
+            `Race by length` = RaceByLength,
+            `In study area` = in_study_area,
+            `In WY2017-2021` = water_year %in% years) %>%
+  arrange(Date)
+
+e20_chinook %>%
+  group_by(`In study area`, `In WY2017-2021`) %>%
+  summarise(Fish = sum(Count), `FL < 75 mm` = sum(Count[`FL (mm)` < 75]),
+            `FL >= 75 mm` = sum(Count[`FL (mm)` >= 75]), .groups = "drop") %>%
+  knitr::kable()
+
+knitr::kable(e20_chinook)
+```

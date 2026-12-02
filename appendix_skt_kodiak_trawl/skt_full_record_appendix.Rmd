@@ -160,7 +160,10 @@ water_year_day <- function(d) {
 }
 
 # Station constants (fixed sites): coordinates, distances, water-body type.
-combined_skt <- read_csv("data/All_Surveys_Combined_v7.3.csv", show_col_types = FALSE, guess_max = 1e5) %>%
+# Corrected compilation (Dec 2026). The build checks below therefore now compare the database
+# with CORRECTED combined-file counts; against the superseded v7.3 release they showed the
+# undercount quoted in the header (1,928 vs 2,826 measured fish).
+combined_skt <- read_csv("data/All_Surveys_Combined_v7.3_countfix.csv", show_col_types = FALSE, guess_max = 1e5) %>%
   filter(Survey == "SKT") %>% mutate(date = as.Date(SampleDate, format = "%m/%d/%Y"))
 station_consts <- combined_skt %>%
   distinct(StationCode, Station_Latitude, Station_Longitude, DistanceAlongChannel, Distance_m, Habitat2020) %>%

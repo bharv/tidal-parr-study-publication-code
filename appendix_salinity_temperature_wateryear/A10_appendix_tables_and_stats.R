@@ -17,9 +17,9 @@
 #   Part 3  sensitivity of the EDSM stacked coefficients to which salinity /
 #     temperature models are in the set
 #
-# Inputs : fits_edsm_Vfix/kfold5_station_criteria_bundle_27.rds (A05),
-#          cache/sal_fast_figure_cache_kfold.rds (A07), data/derived_appendix/cdec_tidy.rds (A08),
-#          data/tow_12_6_tps_wq_nona.csv, data/tow_12_6_edsm_wq_salfix.csv
+# Inputs : <FIT_EDSM>/kfold5_station_criteria_bundle_27.rds (A05),
+#          cache/sal_fast_figure_cache_kfold_countfix.rds (A07), data/derived_appendix/cdec_tidy.rds (A08),
+#          data/tow_12_6_tps_wq_nona.csv, EDSM_SALFIX
 # Outputs: data/derived_appendix/appendix_stats.rds, table_s10.rds (+ printed tables)
 # Cost   : ~1 min
 # =============================================================================
@@ -39,7 +39,7 @@ CFS <- 0.028316846592
 ## =========================================================================
 ## (a) paired ELPD contrasts, EDSM grouped 5-fold CV
 ## =========================================================================
-b <- readRDS("fits_edsm_Vfix/kfold5_station_criteria_bundle_27.rds")
+b <- readRDS(file.path(FIT_EDSM, "kfold5_station_criteria_bundle_27.rds"))
 pw <- function(n) b[[paste0("fit_edsm_", n)]]$pointwise[, "elpd_kfold"]
 elpd <- function(n) sum(pw(n))
 
@@ -104,7 +104,7 @@ tow_sum <- function(path, lab) {
     left_join(seasonal, by = "wy") %>% mutate(survey = lab)
 }
 tps_tbl  <- tow_sum("data/tow_12_6_tps_wq_nona.csv", "TPS")
-edsm_tbl <- tow_sum("data/tow_12_6_edsm_wq_salfix.csv", "EDSM")
+edsm_tbl <- tow_sum(EDSM_SALFIX, "EDSM")
 cat("\n-- EDSM --\n"); print(as.data.frame(edsm_tbl %>% select(-survey)))
 cat("\n-- TPS --\n");  print(as.data.frame(tps_tbl  %>% select(-survey)))
 
@@ -165,7 +165,7 @@ cat("\nDONE\n")
 suppressMessages({library(tidyverse); library(loo)})
 set.seed(123)
 
-cc <- readRDS("cache/sal_fast_figure_cache_kfold.rds")
+cc <- readRDS("cache/sal_fast_figure_cache_kfold_countfix.rds")
 bd <- cc$beta_draws_cache
 
 pwmat <- function(lst, nms) {
@@ -178,7 +178,7 @@ pwmat <- function(lst, nms) {
 }
 
 ## ---------------- EDSM weights from the authoritative bundle -----------------
-bun <- readRDS("fits_edsm_Vfix/kfold5_station_criteria_bundle_27.rds")
+bun <- readRDS(file.path(FIT_EDSM, "kfold5_station_criteria_bundle_27.rds"))
 Me <- pwmat(bun, paste0("fit_edsm_", 0:26))
 we <- as.numeric(loo::stacking_weights(Me)); names(we) <- as.character(0:26)
 
@@ -262,8 +262,8 @@ cat("\nDONE\n")
 # =============================================================================
 suppressMessages({library(tidyverse); library(loo)})
 set.seed(123)
-bun <- readRDS("fits_edsm_Vfix/kfold5_station_criteria_bundle_27.rds")
-cc  <- readRDS("cache/sal_fast_figure_cache_kfold.rds"); bd <- cc$beta_draws_cache
+bun <- readRDS(file.path(FIT_EDSM, "kfold5_station_criteria_bundle_27.rds"))
+cc  <- readRDS("cache/sal_fast_figure_cache_kfold_countfix.rds"); bd <- cc$beta_draws_cache
 pwm <- function(nms) { M <- sapply(nms, function(nm) bun[[nm]]$pointwise[,"elpd_kfold"]); as.matrix(M) }
 mixq <- function(nums, param, NDRAW=40000) {
   w <- as.numeric(loo::stacking_weights(pwm(paste0("fit_edsm_", nums)))); names(w) <- as.character(nums)

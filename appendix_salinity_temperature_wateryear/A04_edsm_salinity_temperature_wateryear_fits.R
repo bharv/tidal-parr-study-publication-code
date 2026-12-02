@@ -12,16 +12,18 @@
 #   fit 27 = fit 24 + factor(water_year)      (water-year DIAGNOSTIC only, never stacked)
 # fit-9 backbone = out30_z * (distance_m_z + distance_along_channel_z)
 #
-# All six use data/tow_12_6_edsm_wq_salfix.csv (A02): corrected salinity_z and a new
+# All six use EDSM_SALFIX (A00; A02 + count correction): corrected salinity_z and a new
 # temperature_z; every other column is identical to the reported frame (asserted).
 #
 # The runner, priors (b ~ normal(0, 2.5), shape ~ gamma(2, 0.1), Intercept ~
 # normal(-5.5, 2), sds ~ normal(20, 5)), K-fold helper and fold vector are sourced
 # from 02_edsm_catch_models/edsm_catch_kfold_models.Rmd.
 #
-# Outputs: fits_edsm_Vfix/fit_edsm_22..27.rds and slim K-fold sidecars
+# Outputs: <FIT_EDSM>/fit_edsm_22..27.rds and slim K-fold sidecars
 #          kfold_fit_edsm_22..27.rds (so A05 never reloads the ~100 MB fits);
-#          summaries appended to fits_edsm_Vfix/edsm_fits_Vfix_output.txt
+#          summaries appended to <FIT_EDSM>/edsm_fits_countfix_output.txt
+# (Dec 2026: the count-corrected refits were run by the working project's runner,
+#  scripts/edsm_count_fix/02_run_edsm_countfix_fits.R, with this exact specification.)
 # Cost   : ~1-2 h per model (fit + 5 K-fold refits). Existing fits are skipped.
 # =============================================================================
 
@@ -88,7 +90,7 @@ if (!file.exists(f27)) {
 
   saveRDS(fit, f27)
   saveRDS(kf, file.path(FIT_EDSM, "kfold_fit_edsm_27.rds"))
-  fileConn <- file(file.path(FIT_EDSM, "edsm_fits_Vfix_output.txt"), open = "a")
+  fileConn <- file(file.path(FIT_EDSM, "edsm_fits_countfix_output.txt"), open = "a")
   cat("\n\n\nSummary of fit_edsm_27 (APPENDIX DIAGNOSTIC: fit 24 + factor(water_year)):\n\n",
       file = fileConn)
   cat(capture.output(summary(fit)), file = fileConn, sep = "\n")

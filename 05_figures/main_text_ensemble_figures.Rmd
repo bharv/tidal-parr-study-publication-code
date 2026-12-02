@@ -14,7 +14,7 @@ output:
 >
 > **How it stays fast.** A guarded chunk (`build-or-load-cache`) streams every fit once
 > (load → extract the posterior `b_*` draws, the predictive criterion and the ensemble
-> conditional-effects grid → free) into `cache/fast_figure_cache_kfold.rds`. After that every
+> conditional-effects grid → free) into `cache/fast_figure_cache_kfold_countfix.rds`. After that every
 > render reads only the cache (~1 min). Set `force_rebuild <- TRUE` in `setup` after refitting.
 >
 > **Inputs.** fits from steps 01–03 (cache build only); model CSVs for back-transforming z-scores.
@@ -45,7 +45,7 @@ five figures and never re-reads whole brms fits on a normal render.
 
 A one-time guarded chunk streams every fit **one at a time** (load → extract the
 small pieces → free), and saves the small bits each figure needs to
-`cache/fast_figure_cache_kfold.rds`:
+`cache/fast_figure_cache_kfold_countfix.rds`:
 
   • per-fit `b_*` posterior draws + predictive criteria (for the butterfly and
     fork-length forest figures);
@@ -82,13 +82,14 @@ library(marquee)     # element_marquee(): renders **bold** in axis labels.
 # TRUE = re-stream all fits and rebuild the cache (~20 min). FALSE = fast render
 # from the saved cache.
 force_rebuild <- FALSE
-cache_path    <- "cache/fast_figure_cache_kfold.rds"
+# EDSM catch models refit on the count-corrected n_l_75 (fits_edsm_countfix/, Dec 2026).
+cache_path    <- "cache/fast_figure_cache_kfold_countfix.rds"
 ```
 
 LOAD RAW DATA (for z -> original-unit back-transforms only)
 ```{r raw-data}
 tow_12_6_tps_wq_nona  <- read.csv("data/tow_12_6_tps_wq_nona.csv",  stringsAsFactors = FALSE)
-tow_12_6_edsm_wq_nona <- read.csv("data/tow_12_6_edsm_wq_nona.csv", stringsAsFactors = FALSE)
+tow_12_6_edsm_wq_nona <- read.csv("data/tow_12_6_edsm_wq_nona_countfix.csv", stringsAsFactors = FALSE)
 ```
 
 FIT REGISTRY (paths only — no fits are loaded here)
@@ -97,9 +98,9 @@ FIT REGISTRY (paths only — no fits are loaded here)
 # are pre-bundled (tiny, no fits touched).
 edsm_nums            <- 0:21
 fit_names_edsm_catch <- paste0("fit_edsm_catch", edsm_nums)
-fit_paths_edsm       <- setNames(paste0("fits_edsm_Vfix/fit_edsm_", edsm_nums, ".rds"),
+fit_paths_edsm       <- setNames(paste0("fits_edsm_countfix/fit_edsm_", edsm_nums, ".rds"),
                                  fit_names_edsm_catch)
-edsm_kfold_bundle <- readRDS("fits_edsm_Vfix/kfold5_station_criteria_bundle.rds")
+edsm_kfold_bundle <- readRDS("fits_edsm_countfix/kfold5_station_criteria_bundle.rds")
 edsm_criteria     <- setNames(edsm_kfold_bundle[paste0("fit_edsm_", edsm_nums)],
                               fit_names_edsm_catch)
 stopifnot(!any(vapply(edsm_criteria, is.null, logical(1))))
@@ -598,7 +599,12 @@ combined_cond_effects_plot_cached <- function(
   interaction_colors   = c("#0072B2", "#E69F00", "#CC79A7"),
   tps_z_stats          = NULL,
   edsm_z_stats         = NULL,
-  facet_spec           = NULL
+  facet_spec           = NULL,
+  tps_rug_data         = NULL,   # tow data (z-scored columns) -> observed-tow rug on each
+  edsm_rug_data        = NULL,   #   continuous panel, as in the SKT figures; NULL = no rug
+  rug_alpha            = 0.3,
+  rug_linewidth        = 0.25,
+  rug_length           = 0.03
 ) {
   # Convert user param names (b_ prefix optional) to brms CE effect names
   to_ce_names <- function(params, pred_names) {
@@ -656,7 +662,7 @@ combined_cond_effects_plot_cached <- function(
   # ── build individual effect plots ─────────────────────────────────────────
   # z_stats: named list variable -> list(mean, sd, digits) for back-transform.
   # NULL means keep z-score axis as-is.
-  make_plots <- function(ce_list, z_stats = NULL) {
+  make_plots <- function(ce_list, z_stats = NULL, rug_data = NULL) {
     lapply(names(ce_list), function(eff) {
       ylim <- switch(classify_eff(eff),
         wide   = y_lim_wide,
@@ -729,6 +735,15 @@ combined_cond_effects_plot_cached <- function(
         }
       }
 
+      # Rug of observed tows along the x-axis (z-scale, like the CE grid): one tick per tow
+      # at its value of the swept covariate. Continuous panels only.
+      if (!is.null(rug_data) && !is_categorical && first_term %in% names(rug_data)) {
+        p <- p + ggplot2::geom_rug(
+          data = data.frame(x = rug_data[[first_term]]), ggplot2::aes(x = x),
+          inherit.aes = FALSE, sides = "b", alpha = rug_alpha,
+          linewidth = rug_linewidth, length = grid::unit(rug_length, "npc"))
+      }
+
       # Global axis typography: suppress per-facet y-axis title (replaced below by
       # a single shared label), set x-axis title to 10 pt, tick labels to 8 pt.
       p <- p + theme(
@@ -758,8 +773,8 @@ combined_cond_effects_plot_cached <- function(
     })
   }
 
-  tps_plots  <- make_plots(tps_ce,  z_stats = tps_z_stats)
-  edsm_plots <- make_plots(edsm_ce, z_stats = edsm_z_stats)
+  tps_plots  <- make_plots(tps_ce,  z_stats = tps_z_stats,  rug_data = tps_rug_data)
+  edsm_plots <- make_plots(edsm_ce, z_stats = edsm_z_stats, rug_data = edsm_rug_data)
 
   # ── two-column patchwork assembly ─────────────────────────────────────────
   # Build ONE unified n_max×2 grid so every row gets equal height.
@@ -1858,6 +1873,10 @@ cond_fl            <- figcache$cond_fl
 
 
 FIGURE 1 — Catch conditional effects, original-scale x (combined TPS + EDSM)
+NOTE: drawing this figure and THEN a butterfly figure in the same R session corrupts the
+butterfly x-axis (marquee draws the "0"/"2" tick labels as one giant "02" glyph in the
+bottom-right corner). Render the butterfly figures in a fresh session, or before this one.
+Also avoid opening a pdf(NULL) device first in batch runs: it triggers the same glitch.
 ```{r fig-catch-ce-origscale, eval=FALSE, purl=FALSE}
 ens_cond_combined_orig <- combined_cond_effects_plot_cached(
   tps_result           = cond_catch$tps_result,
@@ -1873,7 +1892,9 @@ ens_cond_combined_orig <- combined_cond_effects_plot_cached(
   legend_position      = combined_cond_plot_inputs_origscale$legend_position,
   tps_z_stats          = tps_z_stats_origscale,
   edsm_z_stats         = edsm_z_stats_origscale,
-  facet_spec           = combined_cond_plot_inputs_origscale$facet_spec
+  facet_spec           = combined_cond_plot_inputs_origscale$facet_spec,
+  tps_rug_data         = tow_12_6_tps_wq_nona,    # ticks = observed tows (as in the SKT figures)
+  edsm_rug_data        = tow_12_6_edsm_wq_nona
 )
 ens_cond_combined_orig
 ggsave(paste0(combined_cond_plot_inputs_origscale$output_file, ".pdf"),
@@ -1881,7 +1902,7 @@ ggsave(paste0(combined_cond_plot_inputs_origscale$output_file, ".pdf"),
        width = combined_cond_plot_inputs_origscale$output_width,
        height = combined_cond_plot_inputs_origscale$output_height)
 ggsave(paste0(combined_cond_plot_inputs_origscale$output_file, ".tiff"),
-       ens_cond_combined_orig, device = "tiff", dpi = 600,
+       ens_cond_combined_orig, device = "tiff", dpi = 600, compression = "lzw",
        width = combined_cond_plot_inputs_origscale$output_width,
        height = combined_cond_plot_inputs_origscale$output_height)
 ```
@@ -1910,6 +1931,8 @@ combined_cluster_butterfly_plot_alt4 <- function(
   preferred_param_order = NULL,
   param_labels          = NULL,
   survey_colors         = c("TPS" = "#0072B2", "EDSM" = "#D55E00"),
+  survey_labels         = NULL,   # legend text, e.g. c(TPS = "WY2017-2021", EDSM = "WY2002-2023");
+                                  #   NULL = "TPS" / "EDSM" (the first / second fit set)
   declutter_threshold   = 0.95,
   min_weight            = 0.01,   # drop models whose overall stacking weight is < this
   title                 = NULL,
@@ -2173,6 +2196,10 @@ combined_cluster_butterfly_plot_alt4 <- function(
     function(b) paste0("**", b, "**")
   } else {
     function(b) b
+  }
+  if (!is.null(survey_labels)) {
+    .lab0 <- legend_lab
+    legend_lab <- function(b) .lab0(unname(survey_labels[b]))
   }
 
   p <- p +
