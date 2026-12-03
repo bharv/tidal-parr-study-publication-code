@@ -84,6 +84,7 @@ knitr::opts_knit$set(root.dir = find_repo_root())
 ```{r setup, message=FALSE}
 # Global PDF/PNG toggle (2026-12-02): write only the .tiff unless options(tps.save_pdf_png = TRUE).
 SAVE_PDF_PNG <- isTRUE(getOption("tps.save_pdf_png", FALSE))
+source("R/save_eps_or_tiff.R")   # E&C artwork: EPS for vector figures, TIFF only for halftones (R/save_eps_or_tiff.R)
 library(tidyverse)
 library(patchwork)
 knitr::opts_knit$set(root.dir = rprojroot::find_rstudio_root_file())
@@ -364,11 +365,10 @@ if (SAVE_PDF_PNG) {   # global PDF/PNG toggle (default off: TIFF only)
   } else grDevices::cairo_pdf(paste0(out_stem, ".pdf"), width = w_in, height = h_in)
   print(fig); invisible(dev.off())
 }
-ggsave(paste0(out_stem, ".tiff"), fig, width = w_in, height = h_in, dpi = 600,
-       device = ragg::agg_tiff, compression = "lzw", bg = "white")
+fig_file <- save_eps_or_tiff(fig, out_stem, width = w_in, height = h_in, dpi = 600)
 if (SAVE_PDF_PNG) ggsave(paste0(out_stem, "_preview.png"), fig, width = w_in, height = h_in, dpi = 300,
        device = ragg::agg_png, bg = "white")
-cat(sprintf("Saved %s (.tiff%s): %.0f x %.0f mm\n", out_stem,
+cat(sprintf("Saved %s%s: %.0f x %.0f mm\n", fig_file,
             if (SAVE_PDF_PNG) " + .pdf/.png" else "", fig_width_mm, fig_height_mm))
 ```
 

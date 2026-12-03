@@ -34,6 +34,7 @@ knitr::opts_knit$set(root.dir = find_repo_root())
 ```
 
 ```{r libraries, message=FALSE}
+source("R/save_eps_or_tiff.R")   # E&C artwork: EPS for vector figures, TIFF only for halftones (R/save_eps_or_tiff.R)
 library(tidyverse)
 dir.create("output_figs", showWarnings = FALSE)
 ```
@@ -166,20 +167,10 @@ chart_year_saved <- function(df, yr, label, slug) {
   pdf(paste0(file, ".pdf"), width = inch, height = inch, pointsize = PT)
   chart_year(df, yr, label); dev.off()
 
-  # ragg, not grDevices::tiff(): on macOS the latter defaults to type = "quartz",
-  # which warns "compression is not supported" and writes ~64 MB of uncompressed
-  # RGBA per figure at 600 dpi. The cairo type would compress but needs XQuartz.
-  # (ggsave() already routes TIFF through ragg, which is why the ggplot figures
-  # in section 6 came out compressed.)
-  if (requireNamespace("ragg", quietly = TRUE)) {
-    ragg::agg_tiff(paste0(file, ".tiff"), width = WIDTH_MM, height = WIDTH_MM,
-                   units = "mm", res = DPI_TIFF, compression = "lzw",
-                   pointsize = PT)
-  } else {
-    tiff(paste0(file, ".tiff"), width = WIDTH_MM, height = WIDTH_MM,
-         units = "mm", res = DPI_TIFF, compression = "lzw", pointsize = PT)
-  }
-  chart_year(df, yr, label); dev.off()
+  # EPS if the matrix is vector-clean, else a 600-dpi LZW TIFF via ragg (not grDevices::tiff(),
+  # which on macOS writes ~64 MB uncompressed RGBA). See R/save_eps_or_tiff.R.
+  save_eps_or_tiff(NULL, file, width = WIDTH_MM, height = WIDTH_MM, units = "mm",
+                   dpi = DPI_TIFF, pointsize = PT, draw = function() chart_year(df, yr, label))
 
   png(paste0(file, ".png"), width = WIDTH_MM, height = WIDTH_MM, units = "mm",
       res = 150, pointsize = PT)

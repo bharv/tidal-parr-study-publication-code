@@ -72,6 +72,7 @@ OUT_DIR <- "output_figs"
 # options(tps.save_pdf_png = TRUE) turns it on everywhere. Appendix scripts that reuse
 # save_figure() (A06, skt_comparison_figures.R) set SAVE_PDF_PNG <- TRUE after sourcing.
 SAVE_PDF_PNG <- isTRUE(getOption("tps.save_pdf_png", FALSE))
+source("R/save_eps_or_tiff.R")   # E&C artwork: EPS for vector figures, TIFF only for halftones (R/save_eps_or_tiff.R)
 if (!dir.exists(OUT_DIR)) dir.create(OUT_DIR, recursive = TRUE)
 
 # ---- aesthetics (shared across the three figures so they compare cleanly) -----
@@ -495,7 +496,8 @@ open_pdf_device <- function(path, w, h) {
 }
 
 # Save at a size that scales with the number of rows / covariate columns.
-# Writes a 300-dpi LZW TIFF, plus a vector PDF when SAVE_PDF_PNG is TRUE (no PNG).
+# Writes an EPS (vector) or, if the figure is not EPS-compatible, a 300-dpi LZW TIFF
+# (save_eps_or_tiff), plus a vector PDF when SAVE_PDF_PNG is TRUE (no PNG).
 # `file` may carry any extension (e.g. ".png"); it is stripped and replaced.
 save_figure <- function(fig, file, n_rows, n_cov, x_value) {
   # Width = panels (absolute) + fixed decoration, so forest & columns match across figures.
@@ -504,9 +506,7 @@ save_figure <- function(fig, file, n_rows, n_cov, x_value) {
   base <- file.path(OUT_DIR, tools::file_path_sans_ext(file))
   pdf_on <- isTRUE(get0("SAVE_PDF_PNG", ifnotfound = TRUE))
   if (pdf_on) { open_pdf_device(paste0(base, ".pdf"), w, h); print(fig); grDevices::dev.off() }
-  ggsave(paste0(base, ".tiff"), fig, width = w, height = h, dpi = 300, device = "tiff",
-         bg = "white", limitsize = FALSE, compression = "lzw")
-  message("wrote ", base, if (pdf_on) ".{pdf,tiff}" else ".tiff", "  (", round(w, 1), " x ", round(h, 1), " in)")
+  save_eps_or_tiff(fig, base, width = w, height = h, dpi = 300)
 }
 ```
 

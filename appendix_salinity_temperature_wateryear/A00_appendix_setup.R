@@ -20,6 +20,7 @@ if (!length(list.files(".", pattern = "\\.Rproj$")))
   stop("Run the appendix scripts from the repository root (the folder with the .Rproj file).")
 
 source("R/source_rmd_chunks.R")
+source("R/save_eps_or_tiff.R")   # E&C artwork: EPS for vector figures, TIFF only for halftones
 
 # Main-text notebooks whose functions the appendix re-uses (single source of truth).
 NB_TPS_WQ  <- "01_tps_catch_models/tps_catch_wq_models.Rmd"

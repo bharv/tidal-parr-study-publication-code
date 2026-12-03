@@ -87,10 +87,11 @@ force_rebuild <- FALSE
 # Catch conditional effects per 10,000 m3 with 10/50/90th-percentile outflow levels (Dec 2026).
 cache_path    <- "cache/fast_figure_cache_kfold_countfix_per10k.rds"
 
-# Global PDF/PNG toggle (2026-12-02 cleanup): main-text figures write ONLY the .tiff by default.
+# Global PDF/PNG toggle (2026-12-02 cleanup): main-text figures write ONLY the .eps/.tiff by default.
 # Set options(tps.save_pdf_png = TRUE) (or SAVE_PDF_PNG <- TRUE here) to also write the
 # vector .pdf and _preview.png copies.
 SAVE_PDF_PNG <- isTRUE(getOption("tps.save_pdf_png", FALSE))
+source("R/save_eps_or_tiff.R")   # E&C artwork: EPS for vector figures, TIFF only for halftones (R/save_eps_or_tiff.R)
 ```
 
 LOAD RAW DATA (for z -> original-unit back-transforms only)
@@ -1731,10 +1732,7 @@ if (SAVE_PDF_PNG) ggsave(paste0(combined_cond_plot_inputs_origscale$output_file,
        ens_cond_combined_orig, device = "pdf",
        width = combined_cond_plot_inputs_origscale$output_width,
        height = combined_cond_plot_inputs_origscale$output_height)
-ggsave(paste0(combined_cond_plot_inputs_origscale$output_file, ".tiff"),
-       ens_cond_combined_orig, device = "tiff", dpi = 600, compression = "lzw",
-       width = combined_cond_plot_inputs_origscale$output_width,
-       height = combined_cond_plot_inputs_origscale$output_height)
+save_eps_or_tiff(ens_cond_combined_orig, combined_cond_plot_inputs_origscale$output_file, width = combined_cond_plot_inputs_origscale$output_width, height = combined_cond_plot_inputs_origscale$output_height, dpi = 600)
 ```
 
 
@@ -2201,10 +2199,7 @@ butterfly_forest_alt4
 if (SAVE_PDF_PNG) ggsave(paste0(butterfly_forest_alt4_inputs$output_file, ".pdf"), butterfly_forest_alt4,
        device = "pdf", width = butterfly_forest_alt4_inputs$output_width,
        height = butterfly_forest_alt4_inputs$output_height)
-ggsave(paste0(butterfly_forest_alt4_inputs$output_file, ".tiff"), butterfly_forest_alt4,
-       device = "tiff", dpi = butterfly_forest_alt4_inputs$output_dpi, compression = "lzw",
-       width = butterfly_forest_alt4_inputs$output_width,
-       height = butterfly_forest_alt4_inputs$output_height)
+save_eps_or_tiff(butterfly_forest_alt4, butterfly_forest_alt4_inputs$output_file, width = butterfly_forest_alt4_inputs$output_width, height = butterfly_forest_alt4_inputs$output_height, dpi = butterfly_forest_alt4_inputs$output_dpi)
 # Screen-resolution PNG preview at the true 84 x 234 mm footprint (quick review only).
 if (SAVE_PDF_PNG) ggsave(paste0(butterfly_forest_alt4_inputs$output_file, "_preview.png"), butterfly_forest_alt4,
        device = "png", dpi = 200, width = butterfly_forest_alt4_inputs$output_width,
@@ -2285,10 +2280,7 @@ butterfly_forest_alt5
 if (SAVE_PDF_PNG) ggsave(paste0(butterfly_forest_alt5_inputs$output_file, ".pdf"), butterfly_forest_alt5,
        device = "pdf", width = butterfly_forest_alt5_inputs$output_width,
        height = butterfly_forest_alt5_inputs$output_height)
-ggsave(paste0(butterfly_forest_alt5_inputs$output_file, ".tiff"), butterfly_forest_alt5,
-       device = "tiff", dpi = butterfly_forest_alt5_inputs$output_dpi, compression = "lzw",
-       width = butterfly_forest_alt5_inputs$output_width,
-       height = butterfly_forest_alt5_inputs$output_height)
+save_eps_or_tiff(butterfly_forest_alt5, butterfly_forest_alt5_inputs$output_file, width = butterfly_forest_alt5_inputs$output_width, height = butterfly_forest_alt5_inputs$output_height, dpi = butterfly_forest_alt5_inputs$output_dpi)
 # Screen-resolution PNG preview at the true 84 x 234 mm footprint (quick review only).
 if (SAVE_PDF_PNG) ggsave(paste0(butterfly_forest_alt5_inputs$output_file, "_preview.png"), butterfly_forest_alt5,
        device = "png", dpi = 200, width = butterfly_forest_alt5_inputs$output_width,
@@ -2337,8 +2329,7 @@ fl_forest_alt90
 .h_alt90 <- attr(fl_forest_alt90, "fig_height_in")   # height dictated by the covariate axes
 if (SAVE_PDF_PNG) ggsave(paste0(ai$output_file, ".pdf"),  fl_forest_alt90, device = "pdf",
        width = ai$output_width, height = .h_alt90)
-ggsave(paste0(ai$output_file, ".tiff"), fl_forest_alt90, device = "tiff",
-       dpi = ai$output_dpi, compression = "lzw", width = ai$output_width, height = .h_alt90)
+save_eps_or_tiff(fl_forest_alt90, ai$output_file, width = ai$output_width, height = .h_alt90, dpi = ai$output_dpi)
 if (SAVE_PDF_PNG) ggsave(paste0(ai$output_file, "_preview.png"), fl_forest_alt90, device = "png",
        dpi = 200, width = ai$output_width, height = .h_alt90)
 ```
@@ -2374,7 +2365,5 @@ fl_ce_origscale <- plot_fl_ensemble_ce_cached(
 fl_ce_origscale
 if (SAVE_PDF_PNG) ggsave(paste0(cond_plot_inputs_fl_origscale$output_file, ".pdf"),  fl_ce_origscale, device = "pdf",
        width = cond_plot_inputs_fl_origscale$output_width, height = cond_plot_inputs_fl_origscale$output_height)
-ggsave(paste0(cond_plot_inputs_fl_origscale$output_file, ".tiff"), fl_ce_origscale, device = "tiff",
-       dpi = cond_plot_inputs_fl_origscale$output_dpi, compression = "lzw",
-       width = cond_plot_inputs_fl_origscale$output_width, height = cond_plot_inputs_fl_origscale$output_height)
+save_eps_or_tiff(fl_ce_origscale, cond_plot_inputs_fl_origscale$output_file, width = cond_plot_inputs_fl_origscale$output_width, height = cond_plot_inputs_fl_origscale$output_height, dpi = cond_plot_inputs_fl_origscale$output_dpi)
 ```

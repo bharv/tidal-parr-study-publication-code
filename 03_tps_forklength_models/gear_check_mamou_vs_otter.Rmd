@@ -45,6 +45,7 @@ negative binomial, with `catch_priors`. Here `<fixef>` is `Gear + out30_z +
 Edge_Type`.
 
 ```{r setup, message=FALSE}
+source("R/save_eps_or_tiff.R")   # E&C artwork: EPS for vector figures, TIFF only for halftones (R/save_eps_or_tiff.R)
 library(tidyverse)
 library(lubridate)
 library(brms)
@@ -471,9 +472,7 @@ DPI     <- 600
 save_fig <- function(plot, file, width_mm, height_mm, preview = FALSE) {
   ggsave(paste0(file, ".pdf"),  plot, device = "pdf",
          width = width_mm, height = height_mm, units = "mm")
-  ggsave(paste0(file, ".tiff"), plot, device = "tiff", dpi = DPI,
-         compression = "lzw",
-         width = width_mm, height = height_mm, units = "mm")
+  save_eps_or_tiff(plot, file, width = width_mm, height = height_mm, units = "mm", dpi = DPI)
   if (preview)
     ggsave(paste0(file, "_preview.png"), plot, device = "png", dpi = 150,
            width = width_mm, height = height_mm, units = "mm")

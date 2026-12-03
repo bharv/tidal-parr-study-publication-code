@@ -369,9 +369,7 @@ base <- file.path(OUT_APPX, "sal_cdec_outflow_salinity_turbidity_by_year")
 open_pdf_device(paste0(base, ".pdf"), W, H)
 print(fig); dev.off()
 
-ragg::agg_tiff(paste0(base, ".tiff"), width = W, height = H, units = "in",
-               res = 600, compression = "lzw", background = "white")
-print(fig); dev.off()
+save_eps_or_tiff(fig, base, width = W, height = H, dpi = 600)   # EPS if vector-clean, else TIFF
 
 ragg::agg_png(paste0(base, ".png"), width = W, height = H, units = "in",
               res = 170, background = "white")

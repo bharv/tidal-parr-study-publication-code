@@ -375,8 +375,7 @@ build <- function(version, stem) {
   W <- 17.8/2.54; H <- 13.5/2.54
   base <- file.path(OUT_APPX, stem)
   open_pdf_device(paste0(base, ".pdf"), W, H); print(fig); dev.off()
-  ragg::agg_tiff(paste0(base, ".tiff"), width = W, height = H, units = "in",
-                 res = 600, compression = "lzw", background = "white"); print(fig); dev.off()
+  save_eps_or_tiff(fig, base, width = W, height = H, dpi = 600)   # EPS if vector-clean, else TIFF
   ragg::agg_png(paste0(base, ".png"), width = W, height = H, units = "in",
                 res = 200, background = "white"); print(fig); dev.off()
   cat("wrote", stem, "\n")
@@ -561,8 +560,7 @@ build <- function(version, stem) {
   W <- 17.8/2.54; H <- 13.5/2.54
   base <- file.path(OUT_APPX, stem)
   open_pdf_device(paste0(base, ".pdf"), W, H); print(fig); dev.off()
-  ragg::agg_tiff(paste0(base, ".tiff"), width = W, height = H, units = "in",
-                 res = 600, compression = "lzw", background = "white"); print(fig); dev.off()
+  save_eps_or_tiff(fig, base, width = W, height = H, dpi = 600)   # EPS if vector-clean, else TIFF
   ragg::agg_png(paste0(base, ".png"), width = W, height = H, units = "in",
                 res = 200, background = "white"); print(fig); dev.off()
   cat("wrote", stem, "\n")

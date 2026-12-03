@@ -161,8 +161,7 @@ bf <- combined_cluster_butterfly_plot_alt4(
   tps_annot_y = bi$tps_annot_y, edsm_annot_y = bi$edsm_annot_y, band_gap = bi$band_gap)
 
 ggsave(paste0(bi$output_file, ".pdf"),  bf, device = "pdf", width = bi$output_width, height = bi$output_height)
-ggsave(paste0(bi$output_file, ".tiff"), bf, device = "tiff", dpi = bi$output_dpi, compression = "lzw",
-       width = bi$output_width, height = bi$output_height)
+save_eps_or_tiff(bf, bi$output_file, width = bi$output_width, height = bi$output_height, dpi = bi$output_dpi)
 ggsave(paste0(bi$output_file, "_preview.png"), bf, device = "png", dpi = 200,
        width = bi$output_width, height = bi$output_height)
 
@@ -181,5 +180,5 @@ ens <- combined_cond_effects_plot_cached(
   tps_rug_data = tow_12_6_tps_wq_nona, edsm_rug_data = edsm_salfix)
 of <- ci$output_file
 ggsave(paste0(of, ".pdf"),  ens, device = "pdf",  width = 6.5, height = 13)
-ggsave(paste0(of, ".tiff"), ens, device = "tiff", dpi = 600, compression = "lzw", width = 6.5, height = 13)
+save_eps_or_tiff(ens, of, width = 6.5, height = 13, dpi = 600)
 ggsave(paste0(of, "_preview.png"), ens, device = "png", dpi = 150, width = 6.5, height = 13)

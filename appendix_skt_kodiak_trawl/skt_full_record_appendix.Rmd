@@ -83,6 +83,7 @@ knitr::opts_knit$set(root.dir = find_repo_root())
 ```
 
 ```{r setup, message=FALSE, warning=FALSE}
+source("R/save_eps_or_tiff.R")   # E&C artwork: EPS for vector figures, TIFF only for halftones (R/save_eps_or_tiff.R)
 library(tidyverse)
 library(brms)
 library(rstan)
@@ -736,8 +737,7 @@ save_pnas <- function(p, stem, width_cm, height_cm) {
   stopifnot(width_cm %in% PNAS_W, height_cm <= 22.5)
   f <- file.path(FIG_DIR, stem)
   save_pdf_embedded(p, paste0(f, ".pdf"), width_cm, height_cm)
-  ggsave(paste0(f, ".tiff"), p, width = width_cm, height = height_cm, units = "cm", dpi = 600,
-         device = ragg::agg_tiff, compression = "lzw", bg = "white")
+  save_eps_or_tiff(p, f, width = width_cm, height = height_cm, units = "cm", dpi = 600)
   ggsave(paste0(f, "_preview.png"), p, width = width_cm, height = height_cm, units = "cm", dpi = 200,
          device = ragg::agg_png, bg = "white")
   invisible(f)

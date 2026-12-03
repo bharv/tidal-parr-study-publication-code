@@ -60,6 +60,7 @@ requirement for publication. It is downloaded once and cached to `data/spatial/`
 # Global PDF/PNG toggle (2026-12-02 cleanup): .pdf/.png files are written only when
 # options(tps.save_pdf_png = TRUE) (or set SAVE_PDF_PNG <- TRUE here). TIFFs are unaffected.
 SAVE_PDF_PNG <- isTRUE(getOption("tps.save_pdf_png", FALSE))
+source("R/save_eps_or_tiff.R")   # E&C artwork: EPS for vector figures, TIFF only for halftones (R/save_eps_or_tiff.R)
 library(tidyverse)
 library(sf)
 library(patchwork)
@@ -276,8 +277,7 @@ p_edge <- wrap_plots(lapply(edge_levels, edge_panel), ncol = NCOL) + NO_MARGIN
 print(p_edge)
 
 if (SAVE_PDF_PNG) ggsave("output_figs/TPS_edge_type_map.pdf",  p_edge, width = W_EDGE, height = H_EDGE)
-ggsave("output_figs/TPS_edge_type_map.tiff", p_edge, width = W_EDGE, height = H_EDGE,
-       dpi = 600, compression = "lzw")
+save_eps_or_tiff(p_edge, "output_figs/TPS_edge_type_map", width = W_EDGE, height = H_EDGE, dpi = 600)
 if (SAVE_PDF_PNG) ggsave("output_figs/TPS_edge_type_map_preview.png", p_edge,
        width = W_EDGE, height = H_EDGE, dpi = 320)
 
@@ -391,8 +391,7 @@ p_wb <- wb_panel(tps_wb_sf, "TPS") / wb_panel(edsm_wb_sf, "EDSM") /
 print(p_wb)
 
 if (SAVE_PDF_PNG) ggsave("output_figs/TPS_EDSM_waterbody_map.pdf",  p_wb, width = W_WB, height = H_WB)
-ggsave("output_figs/TPS_EDSM_waterbody_map.tiff", p_wb, width = W_WB, height = H_WB,
-       dpi = 600, compression = "lzw")
+save_eps_or_tiff(p_wb, "output_figs/TPS_EDSM_waterbody_map", width = W_WB, height = H_WB, dpi = 600)
 if (SAVE_PDF_PNG) ggsave("output_figs/TPS_EDSM_waterbody_map_preview.png", p_wb,
        width = W_WB, height = H_WB, dpi = 600)
 
