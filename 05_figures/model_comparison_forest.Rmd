@@ -68,6 +68,10 @@ library(ggplot2)
 library(patchwork)
 
 OUT_DIR <- "output_figs"
+# Global PDF/PNG toggle (2026-12-02): save_figure() writes only the .tiff unless TRUE.
+# options(tps.save_pdf_png = TRUE) turns it on everywhere. Appendix scripts that reuse
+# save_figure() (A06, skt_comparison_figures.R) set SAVE_PDF_PNG <- TRUE after sourcing.
+SAVE_PDF_PNG <- isTRUE(getOption("tps.save_pdf_png", FALSE))
 if (!dir.exists(OUT_DIR)) dir.create(OUT_DIR, recursive = TRUE)
 
 # ---- aesthetics (shared across the three figures so they compare cleanly) -----
@@ -491,79 +495,29 @@ open_pdf_device <- function(path, w, h) {
 }
 
 # Save at a size that scales with the number of rows / covariate columns.
-# Writes a vector PDF and a 300-dpi LZW TIFF (no PNG).
+# Writes a 300-dpi LZW TIFF, plus a vector PDF when SAVE_PDF_PNG is TRUE (no PNG).
 # `file` may carry any extension (e.g. ".png"); it is stripped and replaced.
 save_figure <- function(fig, file, n_rows, n_cov, x_value) {
   # Width = panels (absolute) + fixed decoration, so forest & columns match across figures.
   w <- PANEL_FOREST_IN + PANEL_WEIGHT_IN + PANEL_CELL_IN * n_cov + PANEL_DECOR_IN
   h <- 1.9 + 0.30 * n_rows
   base <- file.path(OUT_DIR, tools::file_path_sans_ext(file))
-  open_pdf_device(paste0(base, ".pdf"), w, h); print(fig); grDevices::dev.off()
+  pdf_on <- isTRUE(get0("SAVE_PDF_PNG", ifnotfound = TRUE))
+  if (pdf_on) { open_pdf_device(paste0(base, ".pdf"), w, h); print(fig); grDevices::dev.off() }
   ggsave(paste0(base, ".tiff"), fig, width = w, height = h, dpi = 300, device = "tiff",
          bg = "white", limitsize = FALSE, compression = "lzw")
-  message("wrote ", base, ".{pdf,tiff}  (", round(w, 1), " x ", round(h, 1), " in)")
+  message("wrote ", base, if (pdf_on) ".{pdf,tiff}" else ".tiff", "  (", round(w, 1), " x ", round(h, 1), " in)")
 }
 ```
 
 
-## EDSM — K-fold
+## Model comparison figures (line style: white fill, thin black column rules)
 
-```{r fig-edsm, fig.width=10, fig.height=8.5}
-fig_edsm <- make_comparison_figure(
-  g_edsm, title = "EDSM catch model comparison",
-  criterion_lab = "grouped K-fold CV on (1 | StationCode)",
-  cell_aspect = 1.40)   # calibrated to the saved figure size (cell height/width)
-fig_edsm
-save_figure(fig_edsm, "model_comparison_edsm_kfold.png",
-            n_rows = nrow(g_edsm$df), n_cov = length(g_edsm$cov_cols))
-```
-
-
-## TPS water quality — PSIS-LOO (moment matching)
-
-```{r fig-tps-wq, fig.width=10, fig.height=6.5}
-fig_wq <- make_comparison_figure(
-  g_wq, title = "TPS catch model comparison",
-  criterion_lab = "PSIS-LOO with moment matching",
-  cell_aspect = 1.51)   # calibrated to the saved figure size (cell height/width)
-fig_wq
-save_figure(fig_wq, "model_comparison_tps_wq_looic.png",
-            n_rows = nrow(g_wq$df), n_cov = length(g_wq$cov_cols))
-```
-
-
-## TPS fork length — K-fold
-
-```{r fig-tps-fl, fig.width=10, fig.height=7.5}
-fig_fl <- make_comparison_figure(
-  g_fl, title = "TPS fork length model comparison",
-  criterion_lab = "grouped K-fold CV on (1 | StationCode)",
-  cell_aspect = 1.43)   # calibrated to the saved figure size (cell height/width)
-fig_fl
-save_figure(fig_fl, "model_comparison_tps_fl_kfold.png",
-            n_rows = nrow(g_fl$df), n_cov = length(g_fl$cov_cols))
-```
-
-
-## TPS landscape — PSIS-LOO (moment matching)
-
-```{r fig-tps-landscape, fig.width=10, fig.height=5.5}
-fig_ls <- make_comparison_figure(
-  g_ls, title = "TPS landscape catch model comparison",
-  criterion_lab = "PSIS-LOO with moment matching",
-  cell_aspect = 1.63)   # calibrated to the saved figure size (cell height/width)
-fig_ls
-save_figure(fig_ls, "model_comparison_tps_landscape_looic.png",
-            n_rows = nrow(g_ls$df), n_cov = length(g_ls$cov_cols))
-```
-
-
-## Line-style variants (white fill, thin black column rules)
-
-Same data and layout as above, but the grey grid is hidden (white) and the covariate
-columns are separated by thin black vertical lines. The vertical cell border is shrunk
-(`v_border = 0.06`) so the square fills sit close to the rules; `cell_aspect` is unchanged
-(geometry is identical), so the fills stay square. Saved with a `_lines` suffix.
+The grey-grid variants (`model_comparison_edsm_kfold_countfix`, `model_comparison_tps_wq_looic`,
+`model_comparison_tps_fl_kfold`, `model_comparison_tps_landscape_looic`) were retired 2026-12-02;
+only these `_lines` figures are made. The covariate columns are separated by thin black vertical
+lines and the vertical cell border is shrunk (`v_border = 0.06`) so the square fills sit close to
+the rules.
 
 ```{r fig-edsm-lines, fig.width=10, fig.height=8.5}
 fig_edsm_lines <- make_comparison_figure(

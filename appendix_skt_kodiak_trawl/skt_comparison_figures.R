@@ -64,6 +64,7 @@ source_chunks <- function(rmd, labels, drop = NULL) {
 source_chunks(NB_FIGS, c("setup", "helpers", "ccep-cached", "butterfly-alt4-fn"))
 source_chunks(NB_CMP,  c("setup", "covariate-defs", "figure-builder"), drop = "dir.create\\(OUT_DIR")
 OUT_DIR <- OUT                                        # save_figure() writes here
+SAVE_PDF_PNG <- TRUE   # appendix figure: keep the .pdf (main-text default is TIFF only)
 
 read_rds_icloud <- function(p) {
   for (i in 1:6) {

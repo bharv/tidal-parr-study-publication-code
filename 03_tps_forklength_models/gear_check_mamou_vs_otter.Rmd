@@ -493,8 +493,12 @@ panels <- list(
   list(p = pE, suffix = "E_adjusted_cpue", h = 78)
 )
 
-walk(panels, ~ save_fig(.x$p, sprintf("%s_%s", FIG, .x$suffix),
-                        COL_MM, .x$h, preview = TRUE))
+# Standalone A-E panels: rendering TOGGLED OFF (2026-12-02). The combined figure above is the
+# appendix figure. Set SAVE_GEAR_PANELS <- TRUE (or run by hand) to write the single panels.
+SAVE_GEAR_PANELS <- FALSE
+if (SAVE_GEAR_PANELS)
+  walk(panels, ~ save_fig(.x$p, sprintf("%s_%s", FIG, .x$suffix),
+                          COL_MM, .x$h, preview = TRUE))
 
 list.files("output_figs", pattern = "gear_efficiency", full.names = TRUE)
 ```
@@ -751,7 +755,9 @@ fl_panels <- list(
   list(p = fD, suffix = "D_mean_effect",  h = 78),
   list(p = fE, suffix = "E_sigma_ratio",  h = 60)
 )
-walk(fl_panels, ~ save_fig(.x$p, sprintf("%s_%s", FLFIG, .x$suffix),
-                           COL_MM, .x$h, preview = TRUE))
+# Standalone A-E panels: rendering TOGGLED OFF (2026-12-02); see SAVE_GEAR_PANELS above.
+if (isTRUE(get0("SAVE_GEAR_PANELS", ifnotfound = FALSE)))
+  walk(fl_panels, ~ save_fig(.x$p, sprintf("%s_%s", FLFIG, .x$suffix),
+                             COL_MM, .x$h, preview = TRUE))
 list.files("output_figs", pattern = "gear_forklength", full.names = TRUE)
 ```

@@ -26,6 +26,7 @@ source("appendix_salinity_temperature_wateryear/A00_appendix_setup.R")
 source_rmd_chunks(NB_MCF, c("setup", "weight-helpers", "covariate-defs", "model-cores",
                             "read-comparisons", "assemble", "figure-builder"))
 OUT_DIR <- OUT_APPX                                   # redirect save_figure() output
+SAVE_PDF_PNG <- TRUE   # appendix figure: keep the .pdf (main-text default is TIFF only)
 
 # ---- extend the covariate vocabulary ------------------------------------------------
 COV_LABELS <- c(COV_LABELS, "salinity_z" = "Salinity", "temperature_z" = "Temperature")

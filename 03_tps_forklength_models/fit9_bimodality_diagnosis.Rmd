@@ -76,6 +76,11 @@ Year classes are already ruled out. This notebook attacks the bimodality directl
 > within its CI — so the KS flag does not threaten the inferential target (step 5c).
 
 ```{r setup, message=FALSE, warning=FALSE}
+# Global PDF/PNG toggle (2026-12-02 cleanup): .pdf/.png files are written only when
+# options(tps.save_pdf_png = TRUE) (or set SAVE_PDF_PNG <- TRUE here). TIFFs are unaffected.
+SAVE_PDF_PNG <- isTRUE(getOption("tps.save_pdf_png", FALSE))
+# png() stand-in: draws to a null device (file not written) unless SAVE_PDF_PNG is TRUE.
+png_toggle <- function(...) if (SAVE_PDF_PNG) grDevices::png(...) else grDevices::pdf(NULL)
 library(tidyverse)
 library(brms)
 library(DHARMa)
@@ -171,7 +176,7 @@ p_raw <- ggplot(d_model, aes(ForkLength)) +
   theme_minimal()
 
 p_raw
-ggsave(file.path(OUT_DIR, "fit9_forklength_density_raw.png"), p_raw,
+if (SAVE_PDF_PNG) ggsave(file.path(OUT_DIR, "fit9_forklength_density_raw.png"), p_raw,
        width = 8, height = 4, dpi = 200)
 ```
 
@@ -195,7 +200,7 @@ density_by <- function(v) {
 density_grid <- wrap_plots(map(candidate_factors, density_by), ncol = 2) +
   plot_annotation(title = "ForkLength density split by candidate grouping variable")
 density_grid
-ggsave(file.path(OUT_DIR, "fit9_forklength_density_by_factor.png"), density_grid,
+if (SAVE_PDF_PNG) ggsave(file.path(OUT_DIR, "fit9_forklength_density_by_factor.png"), density_grid,
        width = 11, height = 13, dpi = 200)
 
 # Faceted (small-multiple) view — sometimes reads more cleanly than overlaid densities.
@@ -223,7 +228,7 @@ stopifnot(length(sim9$scaledResiduals) == nrow(d_model))
 ```
 
 ```{r resid-vs-factor, fig.width=10, fig.height=14, message=FALSE, warning=FALSE}
-png(file.path(OUT_DIR, "fit9_resid_vs_candidate_factors.png"),
+png_toggle(file.path(OUT_DIR, "fit9_resid_vs_candidate_factors.png"),
     width = 1900, height = 2600, res = 200)
 par(mfrow = c(ceiling(length(candidate_factors) / 2), 2), oma = c(0, 0, 2, 0))
 for (v in candidate_factors) {
@@ -249,7 +254,7 @@ split a single random intercept isn't absorbing); if it persists, they live *wit
 ```{r resid-grouped-station, fig.width=8, fig.height=8, message=FALSE, warning=FALSE}
 sim9_station <- recalculateResiduals(sim9, group = d_model$StationCode)
 
-png(file.path(OUT_DIR, "fit9_resid_grouped_by_station.png"),
+png_toggle(file.path(OUT_DIR, "fit9_resid_grouped_by_station.png"),
     width = 1600, height = 1600, res = 200)
 plot(sim9_station)
 dev.off()
@@ -282,7 +287,7 @@ with bimodality. `plotResiduals` overlays quantile-regression lines and flags si
 cont_preds <- c("distance_along_channel_z", "distance_m_z", "start_depth_z",
                 "out30_z", "water_year_day_z")
 
-png(file.path(OUT_DIR, "fit9_resid_vs_continuous_preds.png"),
+png_toggle(file.path(OUT_DIR, "fit9_resid_vs_continuous_preds.png"),
     width = 1900, height = 1300, res = 200)
 par(mfrow = c(2, 3), oma = c(0, 0, 2, 0))
 for (v in cont_preds) plotResiduals(sim9, form = d_model[[v]], main = v, xlab = v)
@@ -329,7 +334,7 @@ if (file.exists(fit9_split_path)) {
 set.seed(123)
 sim9_split <- simulateResiduals(fit9_split, n = n_sim_dharma, plot = FALSE)
 
-png(file.path(OUT_DIR, paste0("fit_tps_fl_9_plus_", SPLIT_VAR, "_2x2.png")),
+png_toggle(file.path(OUT_DIR, paste0("fit_tps_fl_9_plus_", SPLIT_VAR, "_2x2.png")),
     width = 1800, height = 1400, res = 200)
 par(mfrow = c(2, 2), oma = c(0, 0, 2, 0))
 plotQQunif(sim9_split); plotResiduals(sim9_split)
@@ -363,7 +368,7 @@ saveRDS(fit9_sig_split, file.path(OUT_DIR, paste0("fit_tps_fl_9_", SPLIT_VAR, "_
 
 set.seed(123)
 sim9_sig <- simulateResiduals(fit9_sig_split, n = n_sim_dharma, plot = FALSE)
-png(file.path(OUT_DIR, paste0("fit_tps_fl_9_", SPLIT_VAR, "_sigma", SPLIT_VAR, "_2x2.png")),
+png_toggle(file.path(OUT_DIR, paste0("fit_tps_fl_9_", SPLIT_VAR, "_sigma", SPLIT_VAR, "_2x2.png")),
     width = 1800, height = 1400, res = 200)
 par(mfrow = c(2, 2), oma = c(0, 0, 2, 0))
 plotQQunif(sim9_sig); plotResiduals(sim9_sig)
@@ -435,7 +440,7 @@ sim9_mix <- tryCatch(
   }
 )
 
-png(file.path(OUT_DIR, "fit_tps_fl_9_mixture2_2x2.png"),
+png_toggle(file.path(OUT_DIR, "fit_tps_fl_9_mixture2_2x2.png"),
     width = 1800, height = 1400, res = 200)
 par(mfrow = c(2, 2), oma = c(0, 0, 2, 0))
 plotQQunif(sim9_mix); plotResiduals(sim9_mix)

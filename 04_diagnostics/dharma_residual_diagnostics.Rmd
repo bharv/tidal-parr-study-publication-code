@@ -34,6 +34,11 @@ find_repo_root <- function(path = getwd()) {
 knitr::opts_knit$set(root.dir = find_repo_root())
 ```
 ```{r setup, message=FALSE, warning=FALSE}
+# Global PDF/PNG toggle (2026-12-02 cleanup): .pdf/.png files are written only when
+# options(tps.save_pdf_png = TRUE) (or set SAVE_PDF_PNG <- TRUE here). TIFFs are unaffected.
+SAVE_PDF_PNG <- isTRUE(getOption("tps.save_pdf_png", FALSE))
+# png() stand-in: draws to a null device (file not written) unless SAVE_PDF_PNG is TRUE.
+png_toggle <- function(...) if (SAVE_PDF_PNG) grDevices::png(...) else grDevices::pdf(NULL)
 library(brms)
 library(DHARMa)
 library(dplyr)
@@ -137,7 +142,7 @@ run_dharma_diagnostics <- function(fit, fit_label, diag_base, n_sim = 1000) {
   )
 
   # ── 2x2 diagnostic plot saved flat into diag_base ────────────────────────
-  png(file.path(diag_base, paste0(fit_label, "_2x2.png")),
+  png_toggle(file.path(diag_base, paste0(fit_label, "_2x2.png")),
       width = 1800, height = 1400, res = 200)
   par(mfrow = c(2, 2), oma = c(0, 1, 2, 1))
   plotQQunif(sim)
@@ -230,7 +235,7 @@ if (!dir.exists(dd_dir)) dir.create(dd_dir, recursive = TRUE)
 ### 2x2 summary plot
 
 ```{r dd-2x2, fig.width=10, fig.height=8, eval=FALSE}
-png(file.path(dd_dir, paste0(flag_fit, "_dd_2x2.png")), width = 1800, height = 1400, res = 200)
+png_toggle(file.path(dd_dir, paste0(flag_fit, "_dd_2x2.png")), width = 1800, height = 1400, res = 200)
 par(mfrow = c(2, 2), oma = c(0, 1, 2, 1))
 plotQQunif(sim_dd)
 plotResiduals(sim_dd)
@@ -252,7 +257,7 @@ par(mfrow = c(1, 1))
 ### Outliers
 
 ```{r dd-outliers, eval=FALSE}
-png(file.path(dd_dir, paste0(flag_fit, "_dd_outliers.png")), width = 900, height = 800, res = 150)
+png_toggle(file.path(dd_dir, paste0(flag_fit, "_dd_outliers.png")), width = 900, height = 800, res = 150)
 testOutliers(sim_dd, type = "bootstrap")
 dev.off()
 testOutliers(sim_dd, type = "bootstrap")

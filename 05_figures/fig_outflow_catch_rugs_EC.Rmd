@@ -82,6 +82,8 @@ knitr::opts_knit$set(root.dir = find_repo_root())
 ```
 
 ```{r setup, message=FALSE}
+# Global PDF/PNG toggle (2026-12-02): write only the .tiff unless options(tps.save_pdf_png = TRUE).
+SAVE_PDF_PNG <- isTRUE(getOption("tps.save_pdf_png", FALSE))
 library(tidyverse)
 library(patchwork)
 knitr::opts_knit$set(root.dir = rprojroot::find_rstudio_root_file())
@@ -350,20 +352,24 @@ fig
 
 ## Export
 
-```{r export}
+```{r export, eval=FALSE}
+# RENDERING TOGGLED OFF (2026-12-02, eval=FALSE): run this chunk by hand to write the figure.
 stopifnot(fig_height_mm <= 234)   # E&C maximum page height
 dir.create(dirname(out_stem), showWarnings = FALSE)
 w_in <- fig_width_mm / 25.4; h_in <- fig_height_mm / 25.4
-if (capabilities("aqua")) {        # quartz embeds Helvetica on macOS
-  grDevices::quartz(file = paste0(out_stem, ".pdf"), type = "pdf", width = w_in,
-                    height = h_in, bg = "white")
-} else grDevices::cairo_pdf(paste0(out_stem, ".pdf"), width = w_in, height = h_in)
-print(fig); invisible(dev.off())
+if (SAVE_PDF_PNG) {   # global PDF/PNG toggle (default off: TIFF only)
+  if (capabilities("aqua")) {        # quartz embeds Helvetica on macOS
+    grDevices::quartz(file = paste0(out_stem, ".pdf"), type = "pdf", width = w_in,
+                      height = h_in, bg = "white")
+  } else grDevices::cairo_pdf(paste0(out_stem, ".pdf"), width = w_in, height = h_in)
+  print(fig); invisible(dev.off())
+}
 ggsave(paste0(out_stem, ".tiff"), fig, width = w_in, height = h_in, dpi = 600,
        device = ragg::agg_tiff, compression = "lzw", bg = "white")
-ggsave(paste0(out_stem, "_preview.png"), fig, width = w_in, height = h_in, dpi = 300,
+if (SAVE_PDF_PNG) ggsave(paste0(out_stem, "_preview.png"), fig, width = w_in, height = h_in, dpi = 300,
        device = ragg::agg_png, bg = "white")
-cat(sprintf("Saved %s.{pdf,tiff}: %.0f x %.0f mm\n", out_stem, fig_width_mm, fig_height_mm))
+cat(sprintf("Saved %s (.tiff%s): %.0f x %.0f mm\n", out_stem,
+            if (SAVE_PDF_PNG) " + .pdf/.png" else "", fig_width_mm, fig_height_mm))
 ```
 
 ## EDSM sampling dates by gear type and water year

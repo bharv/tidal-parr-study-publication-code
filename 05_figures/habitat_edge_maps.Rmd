@@ -57,6 +57,9 @@ and a vector basemap is reproducible offline and carries no tile-attribution
 requirement for publication. It is downloaded once and cached to `data/spatial/`.
 
 ```{r setup, message=FALSE, warning=FALSE}
+# Global PDF/PNG toggle (2026-12-02 cleanup): .pdf/.png files are written only when
+# options(tps.save_pdf_png = TRUE) (or set SAVE_PDF_PNG <- TRUE here). TIFFs are unaffected.
+SAVE_PDF_PNG <- isTRUE(getOption("tps.save_pdf_png", FALSE))
 library(tidyverse)
 library(sf)
 library(patchwork)
@@ -272,10 +275,10 @@ NO_MARGIN <- plot_annotation(theme = theme(plot.margin = margin(0, 0, 0, 0)))
 p_edge <- wrap_plots(lapply(edge_levels, edge_panel), ncol = NCOL) + NO_MARGIN
 print(p_edge)
 
-ggsave("output_figs/TPS_edge_type_map.pdf",  p_edge, width = W_EDGE, height = H_EDGE)
+if (SAVE_PDF_PNG) ggsave("output_figs/TPS_edge_type_map.pdf",  p_edge, width = W_EDGE, height = H_EDGE)
 ggsave("output_figs/TPS_edge_type_map.tiff", p_edge, width = W_EDGE, height = H_EDGE,
        dpi = 600, compression = "lzw")
-ggsave("output_figs/TPS_edge_type_map_preview.png", p_edge,
+if (SAVE_PDF_PNG) ggsave("output_figs/TPS_edge_type_map_preview.png", p_edge,
        width = W_EDGE, height = H_EDGE, dpi = 320)
 
 cat(sprintf("edge figure: %.1f x %.1f mm\n", W_EDGE * 25.4, H_EDGE * 25.4))
@@ -387,10 +390,10 @@ p_wb <- wb_panel(tps_wb_sf, "TPS") / wb_panel(edsm_wb_sf, "EDSM") /
   wb_panel(skt_wb_sf, "SKT") + NO_MARGIN
 print(p_wb)
 
-ggsave("output_figs/TPS_EDSM_waterbody_map.pdf",  p_wb, width = W_WB, height = H_WB)
+if (SAVE_PDF_PNG) ggsave("output_figs/TPS_EDSM_waterbody_map.pdf",  p_wb, width = W_WB, height = H_WB)
 ggsave("output_figs/TPS_EDSM_waterbody_map.tiff", p_wb, width = W_WB, height = H_WB,
        dpi = 600, compression = "lzw")
-ggsave("output_figs/TPS_EDSM_waterbody_map_preview.png", p_wb,
+if (SAVE_PDF_PNG) ggsave("output_figs/TPS_EDSM_waterbody_map_preview.png", p_wb,
        width = W_WB, height = H_WB, dpi = 600)
 
 cat(sprintf("water body figure: %.1f x %.1f mm\n", W_WB * 25.4, H_WB * 25.4))

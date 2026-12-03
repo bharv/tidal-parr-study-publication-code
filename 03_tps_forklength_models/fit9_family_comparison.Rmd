@@ -41,6 +41,11 @@ so this notebook refits fit 9's predictor set under three alternative response d
 up DHARMa panels + `pp_check` for all four against the original gaussian fit.
 
 ```{r setup, message=FALSE, warning=FALSE}
+# Global PDF/PNG toggle (2026-12-02 cleanup): .pdf/.png files are written only when
+# options(tps.save_pdf_png = TRUE) (or set SAVE_PDF_PNG <- TRUE here). TIFFs are unaffected.
+SAVE_PDF_PNG <- isTRUE(getOption("tps.save_pdf_png", FALSE))
+# png() stand-in: draws to a null device (file not written) unless SAVE_PDF_PNG is TRUE.
+png_toggle <- function(...) if (SAVE_PDF_PNG) grDevices::png(...) else grDevices::pdf(NULL)
 library(tidyverse)
 library(brms)
 library(DHARMa)
@@ -203,7 +208,7 @@ write_csv(dharma_summary9, file.path(OUT_DIR, "fit_tps_fl_9_family_compare_dharm
 One row per variant: QQ-uniform plot + residuals-vs-predicted, the two plots that speak most
 directly to the original "bad QQplot" flag. Saved as one combined PNG plus rendered inline.
 ```{r dharma-panels, fig.width=9, fig.height=16, message=FALSE, warning=FALSE}
-png(file.path(OUT_DIR, "fit_tps_fl_9_family_compare_qq_resid.png"),
+png_toggle(file.path(OUT_DIR, "fit_tps_fl_9_family_compare_qq_resid.png"),
     width = 1600, height = 2800, res = 200)
 par(mfrow = c(length(fits9), 2), oma = c(0, 1, 2, 1))
 for (label in names(fits9)) {
@@ -233,7 +238,7 @@ for (label in names(fits9)) {
   set.seed(123)
   sim <- simulateResiduals(fittedModel = fits9[[label]], n = n_sim_dharma, plot = FALSE)
 
-  png(file.path(OUT_DIR, paste0("fit_tps_fl_9_", label, "_2x2.png")),
+  png_toggle(file.path(OUT_DIR, paste0("fit_tps_fl_9_", label, "_2x2.png")),
       width = 1800, height = 1400, res = 200)
   par(mfrow = c(2, 2), oma = c(0, 1, 2, 1))
   plotQQunif(sim)
@@ -262,6 +267,6 @@ pp_grid <- wrap_plots(pp_plots, ncol = 2) +
   plot_annotation(title = "fit 9 — pp_check by family / sigma-model variant")
 pp_grid
 
-ggsave(file.path(OUT_DIR, "fit_tps_fl_9_family_compare_pp_check.png"),
+if (SAVE_PDF_PNG) ggsave(file.path(OUT_DIR, "fit_tps_fl_9_family_compare_pp_check.png"),
        pp_grid, width = 10, height = 10, dpi = 200)
 ```

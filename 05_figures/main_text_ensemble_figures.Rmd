@@ -60,7 +60,8 @@ Figures produced:
   1. Catch conditional effects, original-scale x (combined TPS + EDSM, cms / units)
   2. Butterfly forest ALT4 (one-column, journal-sized; weight-shaded slabs + annotations)
   3. Butterfly forest ALT5 (annotation-free clean variant; taller curves, black median hashes)
-  4. Fork-length beta forest (centered + right label layouts)
+     — rendering toggled OFF (chunk eval=FALSE); run the chunk by hand to make it
+  4. Fork-length beta forest ALT90 (E&C single column)
   5. Fork-length conditional effects, original-scale x (freed water-year-day y-axis)
 
 ```{r setup}
@@ -85,6 +86,11 @@ force_rebuild <- FALSE
 # EDSM catch models refit on the count-corrected n_l_75 (fits_edsm_countfix/, Dec 2026).
 # Catch conditional effects per 10,000 m3 with 10/50/90th-percentile outflow levels (Dec 2026).
 cache_path    <- "cache/fast_figure_cache_kfold_countfix_per10k.rds"
+
+# Global PDF/PNG toggle (2026-12-02 cleanup): main-text figures write ONLY the .tiff by default.
+# Set options(tps.save_pdf_png = TRUE) (or SAVE_PDF_PNG <- TRUE here) to also write the
+# vector .pdf and _preview.png copies.
+SAVE_PDF_PNG <- isTRUE(getOption("tps.save_pdf_png", FALSE))
 ```
 
 LOAD RAW DATA (for z -> original-unit back-transforms only)
@@ -968,212 +974,6 @@ plot_fl_ensemble_ce_cached <- function(
 
 ```
 
-FORK-LENGTH BETA FOREST FUNCTION (verbatim)
-```{r fl-forest-fn}
-tps_fl_cluster_forest <- function(
-  fit_names, fit_paths,
-  criteria              = NULL,        # precomputed kfold criteria (skip disk re-read)
-  draws_cache           = NULL,        # name -> b_* draws df (skip fit loading)
-  patterns_to_exclude   = character(0),
-  include_regex         = "^b_",
-  preferred_param_order = NULL,
-  param_labels          = NULL,
-  declutter_threshold   = 0.95,
-  label_mode            = c("centered", "right"),
-  fill_color            = "#0072B2",
-  title                 = NULL,
-  x_axis_label          = "Posterior beta estimate (z-score)",
-  x_limits              = NULL,
-  slab_n                = 128L,
-  band_gap              = 0.4,
-  annot_size            = 3.2,
-  annot_angle           = 45,
-  # ── "centered" mode knobs ───────────────────────────────────────────────────
-  slab_scale            = 1.2,   # slab peak height (band units)
-  annot_base_gap        = 0.15,  # gap from slab top (centered) / baseline (right) to first label
-  annot_height          = 2.0,   # vertical room reserved for the angled labels (band units)
-  annot_x_gap           = 0.6,   # horizontal spacing between centered labels (x data units = mm)
-  annot_shift           = 0.5,   # push centered labels further above their slab (band units)
-  annot_hjust           = 0,
-  # ── "right" mode knobs (ALT2 layout: 45-degree labels march RIGHT from an absolute anchor) ──
-  band_half             = 1.7,   # row upward-extent (band units); sets row spacing ALONE
-                                 #   (decoupled from slab_scale and the annotation knobs)
-  annot_x               = NULL,  # absolute LEFT x where every row's label set begins (all rows align here);
-                                 #   NULL = auto (right side of the panel, sized so the longest row fits)
-  annot_y               = 0.35,  # label distance ABOVE the baseline (band units; 0 = on the line)
-                                 #   (reuses annot_x_gap for the in-cluster rightward spacing)
-  method                = "stacking"
-) {
-  label_mode <- match.arg(label_mode)
-  regex_excl <- if (length(patterns_to_exclude) > 0L)
-    paste(patterns_to_exclude, collapse = "|") else "XXXXXXXX_NOMATCH"
-  load_one <- function(nm)
-    if (exists(nm, inherits = TRUE)) get(nm, inherits = TRUE) else readRDS(fit_paths[[nm]])
-
-  # Full-ensemble stacking weights (from criteria only when supplied).
-  weights <- stacking_weights_streamed(fit_names, fit_paths, criteria, method)
-
-  # Per-fit b_* draws (prefer the cache; else stream + unload).
-  draws_raw <- vector("list", length(fit_names)); names(draws_raw) <- fit_names
-  norm_list <- vector("list", length(fit_names)); names(norm_list) <- fit_names
-  for (nm in fit_names) {
-    df_full <- if (!is.null(draws_cache) && nm %in% names(draws_cache)) {
-      draws_cache[[nm]]
-    } else {
-      f <- load_one(nm); d <- as_draws_df(f); rm(f); gc(verbose = FALSE); d
-    }
-    df       <- df_full %>% dplyr::select(-dplyr::matches(regex_excl))
-    raw_cols <- names(df)[grepl(include_regex, names(df))]
-    draws_raw[[nm]] <- df[, raw_cols, drop = FALSE]
-    norm_list[[nm]] <- setNames(normalize_beta_interaction_param(raw_cols), raw_cols)
-  }
-
-  all_norm_params <- sort(unique(unlist(lapply(norm_list, unname))))
-  if (!is.null(preferred_param_order)) {
-    all_norm_params <- c(preferred_param_order[preferred_param_order %in% all_norm_params],
-                         setdiff(all_norm_params, preferred_param_order))
-  }
-
-  # Per-covariate declutter: keep top models by renormalized weight up to the
-  # cumulative threshold; label uses each model's OVERALL stacking weight.
-  fmt_w <- function(w) ifelse(w >= 0.01, sprintf("%.0f%%", 100 * w), "<1%")
-  row_blocks <- list()
-  for (p in all_norm_params) {
-    model_idx <- which(vapply(norm_list, function(nv) p %in% nv, logical(1)))
-    if (length(model_idx) == 0L) next
-    w_raw <- weights[model_idx]; total <- sum(w_raw)
-    w_sub <- if (total > 0) w_raw / total else rep(0, length(w_raw))
-    ord   <- order(w_sub, decreasing = TRUE)
-    model_idx <- model_idx[ord]; w_sub <- w_sub[ord]; w_raw <- w_raw[ord]
-    keep_n <- if (total > 0) which(cumsum(w_sub) >= declutter_threshold)[1L] else NA_integer_
-    if (is.na(keep_n)) keep_n <- length(w_sub)
-    model_idx <- model_idx[seq_len(keep_n)]; w_raw <- w_raw[seq_len(keep_n)]
-    for (k in seq_along(model_idx)) {
-      i  <- model_idx[k]; nm <- fit_names[i]
-      rc <- names(norm_list[[i]])[norm_list[[i]] == p][1L]
-      row_blocks[[length(row_blocks) + 1L]] <- data.frame(
-        param = p, fit_name = nm,
-        model_num = sub(".*?([0-9]+)$", "\\1", nm),
-        overall_weight = w_raw[k],
-        estimate = draws_raw[[i]][[rc]],
-        stringsAsFactors = FALSE
-      )
-    }
-  }
-  if (length(row_blocks) == 0L) stop("No covariates with contributing models found.")
-  plot_df <- bind_rows(row_blocks)
-
-  ordered_present <- all_norm_params[all_norm_params %in% unique(plot_df$param)]
-  K <- length(ordered_present)
-  param_label_lookup <- setNames(
-    map_parameter_labels(ordered_present, param_labels, lookup_keys = ordered_present),
-    ordered_present
-  )
-
-  # ── Annotation table + vertical budget (per label_mode) ─────────────────────
-  if (label_mode == "centered") {
-    annot <- plot_df %>%
-      dplyr::group_by(param, fit_name, model_num, overall_weight) %>%
-      dplyr::summarise(median_x = median(estimate), .groups = "drop") %>%
-      dplyr::group_by(param) %>%
-      dplyr::arrange(median_x, .by_group = TRUE) %>%
-      dplyr::mutate(
-        n_mod      = dplyr::n(),
-        center     = mean(median_x),
-        label_x    = center + (dplyr::row_number() - (n_mod + 1) / 2) * annot_x_gap,
-        label_text = paste0(model_num, " (", fmt_w(overall_weight), ")")
-      ) %>% dplyr::ungroup()
-    up_extent <- slab_scale + annot_base_gap + annot_shift + annot_height
-  } else {
-    # ALT2 layout: one angled label per model, in median order, that LEFT-aligns at
-    # an absolute x and marches RIGHTWARD by annot_x_gap.  Every covariate's set lines
-    # up on its left edge, independent of slab position; y is set directly off the
-    # baseline (annot_y) below, so the labels sit low, over the band baselines.
-    annot <- plot_df %>%
-      dplyr::group_by(param, fit_name, model_num, overall_weight) %>%
-      dplyr::summarise(median_x = median(estimate), .groups = "drop") %>%
-      dplyr::group_by(param) %>%
-      dplyr::arrange(median_x, .by_group = TRUE) %>%
-      dplyr::mutate(
-        march      = (dplyr::row_number() - 1) * annot_x_gap,   # rightward offset from the anchor
-        label_text = paste0(model_num, " (", fmt_w(overall_weight), ")")
-      ) %>% dplyr::ungroup()
-    up_extent <- band_half          # row height set by band_half ALONE; slab_scale stays absolute
-  }
-
-  row_spacing <- up_extent + band_gap
-  pos <- setNames((K - seq_len(K)) * row_spacing, ordered_present)   # first param on top
-  plot_df$baseline <- pos[plot_df$param]
-  annot$baseline   <- pos[annot$param]
-
-  # ── Manual density slabs, all rising UP from baseline, GLOBAL equal-area ─────
-  slab_polys <- plot_df %>%
-    dplyr::group_by(param, fit_name, baseline) %>%
-    dplyr::group_modify(~{
-      d <- density(.x$estimate, n = slab_n, cut = 0)
-      data.frame(x = d$x, dens = d$y)
-    }) %>% dplyr::ungroup() %>%
-    dplyr::mutate(height = dens / max(dens) * slab_scale)
-  slab_polys$grp <- paste(slab_polys$fit_name, slab_polys$param, sep = "__")
-
-  slab_top <- slab_polys %>% dplyr::group_by(param) %>%
-    dplyr::summarise(slab_top = max(height), .groups = "drop")
-
-  curve_df <- slab_polys %>% dplyr::mutate(y = baseline + height)
-  poly_df  <- curve_df %>% dplyr::group_by(grp, param) %>%
-    dplyr::group_modify(~ rbind(
-      data.frame(x = .x$x,      y = .x$y),
-      data.frame(x = rev(.x$x), y = rev(.x$baseline))
-    )) %>% dplyr::ungroup()
-
-  # ── Shared limits ───────────────────────────────────────────────────────────
-  y_lim <- c(min(pos) - band_gap / 2, max(pos) + up_extent + band_gap / 2)
-  xq    <- quantile(plot_df$estimate, probs = c(0.005, 0.995), na.rm = TRUE)
-  x_lim <- if (!is.null(x_limits)) x_limits else c(floor(xq[1]), ceiling(xq[2]))
-
-  # ── Label anchor y (and x for right mode) ───────────────────────────────────
-  if (label_mode == "centered") {
-    annot <- dplyr::left_join(annot, slab_top, by = "param")
-    annot$slab_top[is.na(annot$slab_top)] <- 0
-    annot$label_y <- annot$baseline + annot$slab_top + annot_base_gap + annot_shift
-  } else {
-    # Left edge of the label block: the same absolute x for every row.  Auto-default
-    # places it so the LONGEST row's labels finish just inside the right edge.
-    max_march <- max(annot$march)
-    anchor_x  <- if (!is.null(annot_x)) annot_x else x_lim[2] - max_march - 0.3
-    annot$label_x <- anchor_x + annot$march
-    annot$label_y <- annot$baseline + annot_y
-  }
-
-  right_pad <- if (label_mode == "right") 40 else 5.5
-
-  ggplot() +
-    geom_hline(yintercept = pos, color = "grey75", linewidth = 0.3) +
-    geom_vline(xintercept = 0, linetype = "dashed", color = "grey30") +
-    geom_polygon(data = poly_df, aes(x = x, y = y, group = grp),
-                 fill = fill_color, color = NA, alpha = 0.4) +
-    geom_path(data = curve_df, aes(x = x, y = y, group = grp),
-              color = "black", linewidth = 0.4) +
-    geom_point(data = annot, aes(x = median_x, y = baseline),
-               color = fill_color, size = 2.3, shape = 16) +
-    geom_text(data = annot, aes(x = label_x, y = label_y, label = label_text),
-              angle = annot_angle, size = annot_size,
-              hjust = annot_hjust, vjust = 0.5, color = "grey20") +
-    coord_cartesian(ylim = y_lim, xlim = x_lim, clip = "off") +
-    scale_x_continuous(name = x_axis_label) +
-    scale_y_continuous(breaks = pos, labels = param_label_lookup[ordered_present], name = NULL) +
-    labs(title = title) +
-    theme_minimal() +
-    theme(
-      axis.text.y        = element_text(size = 10, angle = 30, hjust = 1),
-      panel.grid.major.y = element_blank(),
-      panel.grid.minor.y = element_blank(),
-      panel.grid.minor.x = element_blank(),
-      plot.margin        = margin(5.5, right_pad, 5.5, 5.5)
-    )
-}
-
-```
 
 BUTTERFLY-STYLE FORK-LENGTH FOREST — ALT90 (90-degree annotations, E&C single column)
 Right-march layout adapted to match the butterfly ALT4/ALT5 styling: 90-degree vertical
@@ -1743,38 +1543,7 @@ fl_forest_inputs <- list(
   x_limits            = NULL,
   slab_n              = 128L,
   band_gap            = 0.4,
-  annot_angle         = 45,
-
-  # centered-layout knobs
-  centered = list(
-    annot_size     = 3.0,
-    slab_scale     = 1.2,
-    annot_base_gap = 0.15,
-    annot_height   = 2.2,
-    annot_x_gap    = 0.7,
-    annot_shift    = 0.4,
-    annot_hjust    = 0,
-    output_file    = "output_figs/TPS_FL_ensemble_forest_custom_kfold_centered",
-    output_width   = 7.5,
-    output_height  = 12,
-    output_dpi     = 300
-  ),
-
-  # right-side ALT2 layout: diagonal labels marching right from an absolute anchor,
-  # left-justified, sitting low over the baselines
-  right = list(
-    annot_size  = 2.9,
-    slab_scale  = 1.2,    # absolute slab height (band units; keep <= band_half)
-    band_half   = 1.7,    # row upward-extent (sets row spacing on its own)
-    annot_x_gap = 0.9,    # in-cluster rightward spacing between labels (x data units = mm)
-    annot_x     = NULL,   # absolute LEFT x of every row's label set; NULL = auto (right side, inside panel)
-    annot_y     = 0.35,   # label height above the baseline (band units; 0 = on the line)
-    annot_hjust = 0,      # left-justify
-    output_file = "output_figs/TPS_FL_ensemble_forest_custom_kfold_right",
-    output_width  = 9,
-    output_height = 13,
-    output_dpi    = 300
-  )
+  annot_angle         = 45
 )
 
 ```
@@ -1958,7 +1727,7 @@ ens_cond_combined_orig <- combined_cond_effects_plot_cached(
   y_limits_narrow      = CE_SHARED_Y_LIMITS$narrow
 )
 ens_cond_combined_orig
-ggsave(paste0(combined_cond_plot_inputs_origscale$output_file, ".pdf"),
+if (SAVE_PDF_PNG) ggsave(paste0(combined_cond_plot_inputs_origscale$output_file, ".pdf"),
        ens_cond_combined_orig, device = "pdf",
        width = combined_cond_plot_inputs_origscale$output_width,
        height = combined_cond_plot_inputs_origscale$output_height)
@@ -2429,7 +2198,7 @@ butterfly_forest_alt4 <- combined_cluster_butterfly_plot_alt4(
 
 butterfly_forest_alt4
 
-ggsave(paste0(butterfly_forest_alt4_inputs$output_file, ".pdf"), butterfly_forest_alt4,
+if (SAVE_PDF_PNG) ggsave(paste0(butterfly_forest_alt4_inputs$output_file, ".pdf"), butterfly_forest_alt4,
        device = "pdf", width = butterfly_forest_alt4_inputs$output_width,
        height = butterfly_forest_alt4_inputs$output_height)
 ggsave(paste0(butterfly_forest_alt4_inputs$output_file, ".tiff"), butterfly_forest_alt4,
@@ -2437,7 +2206,7 @@ ggsave(paste0(butterfly_forest_alt4_inputs$output_file, ".tiff"), butterfly_fore
        width = butterfly_forest_alt4_inputs$output_width,
        height = butterfly_forest_alt4_inputs$output_height)
 # Screen-resolution PNG preview at the true 84 x 234 mm footprint (quick review only).
-ggsave(paste0(butterfly_forest_alt4_inputs$output_file, "_preview.png"), butterfly_forest_alt4,
+if (SAVE_PDF_PNG) ggsave(paste0(butterfly_forest_alt4_inputs$output_file, "_preview.png"), butterfly_forest_alt4,
        device = "png", dpi = 200, width = butterfly_forest_alt4_inputs$output_width,
        height = butterfly_forest_alt4_inputs$output_height)
 ```
@@ -2463,6 +2232,7 @@ butterfly_forest_alt5_inputs <- modifyList(butterfly_forest_alt4_inputs, list(
 ```
 
 ```{r fig-butterfly-alt5, eval=FALSE, purl=FALSE}
+# RENDERING TOGGLED OFF (eval=FALSE): run this chunk by hand in RStudio to make ALT5.
 butterfly_forest_alt5 <- combined_cluster_butterfly_plot_alt4(
   tps_fit_names         = fit_names_tps_catch,
   edsm_fit_names        = fit_names_edsm_catch,
@@ -2512,7 +2282,7 @@ butterfly_forest_alt5 <- combined_cluster_butterfly_plot_alt4(
 
 butterfly_forest_alt5
 
-ggsave(paste0(butterfly_forest_alt5_inputs$output_file, ".pdf"), butterfly_forest_alt5,
+if (SAVE_PDF_PNG) ggsave(paste0(butterfly_forest_alt5_inputs$output_file, ".pdf"), butterfly_forest_alt5,
        device = "pdf", width = butterfly_forest_alt5_inputs$output_width,
        height = butterfly_forest_alt5_inputs$output_height)
 ggsave(paste0(butterfly_forest_alt5_inputs$output_file, ".tiff"), butterfly_forest_alt5,
@@ -2520,78 +2290,12 @@ ggsave(paste0(butterfly_forest_alt5_inputs$output_file, ".tiff"), butterfly_fore
        width = butterfly_forest_alt5_inputs$output_width,
        height = butterfly_forest_alt5_inputs$output_height)
 # Screen-resolution PNG preview at the true 84 x 234 mm footprint (quick review only).
-ggsave(paste0(butterfly_forest_alt5_inputs$output_file, "_preview.png"), butterfly_forest_alt5,
+if (SAVE_PDF_PNG) ggsave(paste0(butterfly_forest_alt5_inputs$output_file, "_preview.png"), butterfly_forest_alt5,
        device = "png", dpi = 200, width = butterfly_forest_alt5_inputs$output_width,
        height = butterfly_forest_alt5_inputs$output_height)
 ```
 
 
-FIGURE 4 — Fork-length beta forest (centered + right layouts)
-```{r fig-fl-forest, eval=FALSE, purl=FALSE}
-ci <- fl_forest_inputs$centered
-fl_forest_centered <- tps_fl_cluster_forest(
-  fit_names             = fit_names_tps_fl,
-  fit_paths             = fit_paths_tps_fl,
-  criteria              = fl_criteria_cache,
-  draws_cache           = fl_draws_cache,
-  patterns_to_exclude   = fl_forest_inputs$patterns_to_exclude,
-  preferred_param_order = fl_forest_inputs$preferred_param_order,
-  param_labels          = fl_forest_inputs$param_labels,
-  declutter_threshold   = fl_forest_inputs$declutter_threshold,
-  label_mode            = "centered",
-  fill_color            = fl_forest_inputs$fill_color,
-  x_axis_label          = fl_forest_inputs$x_axis_label,
-  x_limits              = fl_forest_inputs$x_limits,
-  slab_n                = fl_forest_inputs$slab_n,
-  band_gap              = fl_forest_inputs$band_gap,
-  annot_angle           = fl_forest_inputs$annot_angle,
-  annot_size            = ci$annot_size,
-  slab_scale            = ci$slab_scale,
-  annot_base_gap        = ci$annot_base_gap,
-  annot_height          = ci$annot_height,
-  annot_x_gap           = ci$annot_x_gap,
-  annot_shift           = ci$annot_shift,
-  annot_hjust           = ci$annot_hjust
-)
-fl_forest_centered
-ggsave(paste0(ci$output_file, ".pdf"),  fl_forest_centered, device = "pdf",
-       width = ci$output_width, height = ci$output_height)
-ggsave(paste0(ci$output_file, ".tiff"), fl_forest_centered, device = "tiff",
-       dpi = ci$output_dpi, compression = "lzw",
-       width = ci$output_width, height = ci$output_height)
-
-ri <- fl_forest_inputs$right
-fl_forest_right <- tps_fl_cluster_forest(
-  fit_names             = fit_names_tps_fl,
-  fit_paths             = fit_paths_tps_fl,
-  criteria              = fl_criteria_cache,
-  draws_cache           = fl_draws_cache,
-  patterns_to_exclude   = fl_forest_inputs$patterns_to_exclude,
-  preferred_param_order = fl_forest_inputs$preferred_param_order,
-  param_labels          = fl_forest_inputs$param_labels,
-  declutter_threshold   = fl_forest_inputs$declutter_threshold,
-  label_mode            = "right",
-  fill_color            = fl_forest_inputs$fill_color,
-  x_axis_label          = fl_forest_inputs$x_axis_label,
-  x_limits              = fl_forest_inputs$x_limits,
-  slab_n                = fl_forest_inputs$slab_n,
-  band_gap              = fl_forest_inputs$band_gap,
-  annot_angle           = fl_forest_inputs$annot_angle,
-  annot_size            = ri$annot_size,
-  slab_scale            = ri$slab_scale,
-  band_half             = ri$band_half,
-  annot_x_gap           = ri$annot_x_gap,
-  annot_x               = ri$annot_x,
-  annot_y               = ri$annot_y,
-  annot_hjust           = ri$annot_hjust
-)
-fl_forest_right
-ggsave(paste0(ri$output_file, ".pdf"),  fl_forest_right, device = "pdf",
-       width = ri$output_width, height = ri$output_height)
-ggsave(paste0(ri$output_file, ".tiff"), fl_forest_right, device = "tiff",
-       dpi = ri$output_dpi, compression = "lzw",
-       width = ri$output_width, height = ri$output_height)
-```
 
 FIGURE 4b — Fork-length beta forest ALT90 (90-degree annotations, E&C single column)
 ```{r fig-fl-forest-alt90}
@@ -2631,11 +2335,11 @@ fl_forest_alt90 <- tps_fl_cluster_forest_alt90(
 )
 fl_forest_alt90
 .h_alt90 <- attr(fl_forest_alt90, "fig_height_in")   # height dictated by the covariate axes
-ggsave(paste0(ai$output_file, ".pdf"),  fl_forest_alt90, device = "pdf",
+if (SAVE_PDF_PNG) ggsave(paste0(ai$output_file, ".pdf"),  fl_forest_alt90, device = "pdf",
        width = ai$output_width, height = .h_alt90)
 ggsave(paste0(ai$output_file, ".tiff"), fl_forest_alt90, device = "tiff",
        dpi = ai$output_dpi, compression = "lzw", width = ai$output_width, height = .h_alt90)
-ggsave(paste0(ai$output_file, "_preview.png"), fl_forest_alt90, device = "png",
+if (SAVE_PDF_PNG) ggsave(paste0(ai$output_file, "_preview.png"), fl_forest_alt90, device = "png",
        dpi = 200, width = ai$output_width, height = .h_alt90)
 ```
 
@@ -2668,7 +2372,7 @@ fl_ce_origscale <- plot_fl_ensemble_ce_cached(
   rug_data             = fl_origscale_data     # ticks = measured fish (as in the catch CE figures)
 )
 fl_ce_origscale
-ggsave(paste0(cond_plot_inputs_fl_origscale$output_file, ".pdf"),  fl_ce_origscale, device = "pdf",
+if (SAVE_PDF_PNG) ggsave(paste0(cond_plot_inputs_fl_origscale$output_file, ".pdf"),  fl_ce_origscale, device = "pdf",
        width = cond_plot_inputs_fl_origscale$output_width, height = cond_plot_inputs_fl_origscale$output_height)
 ggsave(paste0(cond_plot_inputs_fl_origscale$output_file, ".tiff"), fl_ce_origscale, device = "tiff",
        dpi = cond_plot_inputs_fl_origscale$output_dpi, compression = "lzw",
