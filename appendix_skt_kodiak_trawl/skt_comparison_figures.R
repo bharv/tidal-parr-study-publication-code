@@ -43,7 +43,17 @@ IS_PNAS <- file.exists("05_figures/main_text_ensemble_figures.Rmd")
 NB_FIGS <- if (IS_PNAS) "05_figures/main_text_ensemble_figures.Rmd" else "Ensemble_figures_fast_kfold.Rmd"
 NB_CMP  <- if (IS_PNAS) "05_figures/model_comparison_forest.Rmd"     else "model_comparison_forest.Rmd"
 SKT_DIR <- if (IS_PNAS) "appendix_skt_kodiak_trawl"                  else "skt_analysis"
-OUT     <- file.path(SKT_DIR, "comparison_figs")
+# Which truncated run is compared with the full record. SKT_CMP_WY=wy2017_2021 (default) writes
+# comparison_figs/ exactly as before; SKT_CMP_WY=wy2018_2021 (the TPS years, added 2026-12-03)
+# writes comparison_figs_wy2018_2021/ with "wy1821" in the file names.
+CMP_WY  <- Sys.getenv("SKT_CMP_WY", "wy2017_2021")
+WY_CFG  <- switch(CMP_WY,
+  wy2017_2021 = list(dir = "wy2017_2021_db", tag = "skt_wy1721db", label = "WY2017-2021",
+                     out = "comparison_figs", stem = "skt_wy1721_vs_full", secchi = ""),
+  wy2018_2021 = list(dir = "wy2018_2021_db", tag = "skt_wy1821db", label = "WY2018-2021",
+                     out = "comparison_figs_wy2018_2021", stem = "skt_wy1821_vs_full", secchi = "_wy1821"),
+  stop("SKT_CMP_WY must be wy2017_2021 or wy2018_2021"))
+OUT     <- file.path(SKT_DIR, WY_CFG$out)
 dir.create(OUT, showWarnings = FALSE, recursive = TRUE)
 
 RESCALE_TO_FULL <- TRUE
@@ -64,7 +74,9 @@ source_chunks <- function(rmd, labels, drop = NULL) {
 source_chunks(NB_FIGS, c("setup", "helpers", "ccep-cached", "butterfly-alt4-fn"))
 source_chunks(NB_CMP,  c("setup", "covariate-defs", "figure-builder"), drop = "dir.create\\(OUT_DIR")
 OUT_DIR <- OUT                                        # save_figure() writes here
-SAVE_PDF_PNG <- TRUE   # appendix figure: keep the .pdf (main-text default is TIFF only)
+# TIFF (or EPS) only by default; options(tps.save_pdf_png = TRUE) adds .pdf + _preview.png
+# (user, 2026-12-03: TIFF only, appendices included).
+SAVE_PDF_PNG <- isTRUE(getOption("tps.save_pdf_png", FALSE))
 
 read_rds_icloud <- function(p) {
   for (i in 1:6) {
@@ -77,7 +89,7 @@ read_rds_icloud <- function(p) {
 
 # ---- the two fit sets --------------------------------------------------------------------
 RUNS <- list(
-  wy   = list(dir = "wy2017_2021_db", tag = "skt_wy1721db", label = "WY2017-2021"),
+  wy   = WY_CFG[c("dir", "tag", "label")],
   full = list(dir = "full_record",    tag = "skt_full",     label = "WY2002-2023"))
 for (k in names(RUNS)) {
   r <- RUNS[[k]]
@@ -88,7 +100,7 @@ for (k in names(RUNS)) {
              stringsAsFactors = FALSE))
   RUNS[[k]] <- r
 }
-cat("tows:", nrow(RUNS$wy$data), "(WY2017-2021) /", nrow(RUNS$full$data), "(full record)\n")
+cat("tows:", nrow(RUNS$wy$data), paste0("(", RUNS$wy$label, ") /"), nrow(RUNS$full$data), "(full record)\n")
 
 z_src <- c(out30_z = "OUT_Moving_Mean_30d", secchi_z = "Secchi",
            distance_along_channel_z = "DistanceAlongChannel", distance_m_z = "Distance_m",
@@ -99,13 +111,13 @@ for (r in RUNS) for (v in names(z_src)) {
   stopifnot(max(abs((x - mean(x)) / sd(x) - r$data[[v]])) < 1e-8)
 }
 sd_ratio <- vapply(z_src, function(col) sd(RUNS$full$data[[col]]) / sd(RUNS$wy$data[[col]]), 0)
-cat("SD ratio full / WY2017-2021:\n"); print(round(sd_ratio, 3))
+cat("SD ratio full /", RUNS$wy$label, ":\n"); print(round(sd_ratio, 3))
 
 save_set <- function(p, stem, w_in, h_in, dpi = 600) {
   f <- file.path(OUT, stem)
-  ggsave(paste0(f, ".pdf"),  p, device = "pdf",  width = w_in, height = h_in)
+  if (SAVE_PDF_PNG) ggsave(paste0(f, ".pdf"),  p, device = "pdf",  width = w_in, height = h_in)
   save_eps_or_tiff(p, f, width = w_in, height = h_in, dpi = dpi)
-  ggsave(paste0(f, "_preview.png"), p, device = "png", dpi = 200, width = w_in, height = h_in,
+  if (SAVE_PDF_PNG) ggsave(paste0(f, "_preview.png"), p, device = "png", dpi = 200, width = w_in, height = h_in,
          bg = "white")
   message("wrote ", f, " (", round(w_in * 25.4), " x ", round(h_in * 25.4), " mm)")
 }
@@ -202,7 +214,7 @@ bf <- combined_cluster_butterfly_plot_alt4(
 # Same physical axis spacing as the 16-axis, 234 mm TPS/EDSM template (15 gaps + 0.64 + 0.55
 # padding + ~1 row of x-axis), scaled to this figure's axes and padding.
 mm_per_row <- 234 / (15 + 0.64 + 0.55 + 1)
-save_set(bf, "skt_wy1721_vs_full_butterfly_forest_alt4", 88 / 25.4,
+save_set(bf, paste0(WY_CFG$stem, "_butterfly_forest_alt4"), 88 / 25.4,
          mm_per_row * (K_params - 1 + PAD_TOP + PAD_BOT + 1) / 25.4)
 
 # =============================================================================
@@ -273,7 +285,7 @@ for (set in c("main", "appendix")) {
     tps_z_stats = zs_wy, edsm_z_stats = zs_full, facet_spec = spec,
     tps_rug_data = RUNS$wy$data, edsm_rug_data = RUNS$full$data)
   n_rows <- length(unique(spec$row))
-  save_set(ce_fig, paste0(if (set == "main") "" else "sal_", "skt_wy1721_vs_full_conditional_effects_origscale"),
+  save_set(ce_fig, paste0(if (set == "main") "" else "sal_", WY_CFG$stem, "_conditional_effects_origscale"),
            6.5, 11 * n_rows / 7 + 0.6)
 }
 
@@ -304,7 +316,7 @@ for (k in names(RUNS)) for (set in c("main", "appendix")) {
   stem <- sprintf("%smodel_comparison_%s_loo_lines", if (set == "appendix") "sal_" else "", RUNS[[k]]$tag)
   save_figure(fig, paste0(stem, ".png"), n_rows = nrow(g$df), n_cov = length(g$cov_cols))
   # PNG preview at the same size as save_figure() (the supplement .docx cannot embed TIFF)
-  ggsave(file.path(OUT, paste0(stem, "_preview.png")), fig, device = "png", dpi = 200, bg = "white",
+  if (SAVE_PDF_PNG) ggsave(file.path(OUT, paste0(stem, "_preview.png")), fig, device = "png", dpi = 200, bg = "white",
          width  = PANEL_FOREST_IN + PANEL_WEIGHT_IN + PANEL_CELL_IN * length(g$cov_cols) + PANEL_DECOR_IN,
          height = 1.9 + 0.30 * nrow(g$df))
 }
@@ -333,6 +345,6 @@ p_secchi <- (secchi_panel(RUNS$wy, ylim_s) | secchi_panel(RUNS$full, ylim_s))
 y_grob <- grid::textGrob("Predicted CPUE (catch per 10,000 m³)", rot = 90,
                          gp = grid::gpar(fontsize = EC_PT + 1, fontfamily = "Helvetica"))
 p_secchi <- wrap_elements(y_grob) + p_secchi + plot_layout(widths = c(0.04, 0.96))
-save_set(p_secchi, "skt_secchi_conditional_effects_EC", 174 / 25.4, 75 / 25.4)
+save_set(p_secchi, paste0("skt_secchi_conditional_effects_EC", WY_CFG$secchi), 174 / 25.4, 75 / 25.4)
 
 cat("DONE\n")

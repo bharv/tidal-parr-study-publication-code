@@ -372,8 +372,15 @@ if (length(loo_results) < 2) {
 looic_comparisons <- loo_compare(loo_results)
 print(looic_comparisons)
 
+# loo >= 2.10 puts model names in a `model` column (row names 1, 2, ...) and adds p_worse /
+# diagnostic columns; write the classic table (model names as row names, ELPD/LOOIC columns),
+# which is what model_comparison_forest.Rmd's read_comparison() expects.
+cmp_tbl <- as.data.frame(looic_comparisons)
+if ("model" %in% names(cmp_tbl)) rownames(cmp_tbl) <- cmp_tbl$model
+cmp_tbl <- cmp_tbl[, intersect(c("elpd_diff", "se_diff", "elpd_loo", "se_elpd_loo", "p_loo",
+                                 "se_p_loo", "looic", "se_looic"), names(cmp_tbl))]
 write.csv(
-  as.data.frame(looic_comparisons),
+  cmp_tbl,
   file.path(FIT_DIR, "fit_tps_wq1-13_catch_looic_comparisons.csv")
 )
 ```

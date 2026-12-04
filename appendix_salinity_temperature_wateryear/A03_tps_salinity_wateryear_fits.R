@@ -81,7 +81,13 @@ stopifnot(length(loo_all) == 17)
 
 cmp <- loo_compare(loo_all)
 print(cmp)
-write.csv(as.data.frame(cmp), file.path(FIT_DIR, "fit_tps_wq0-16_catch_looic_comparisons.csv"))
+# loo >= 2.10 puts model names in a `model` column (row names 1, 2, ...); write the classic table
+# (model names as row names, ELPD/LOOIC columns) that A06's read_comparison() expects.
+cmp_tbl <- as.data.frame(cmp)
+if ("model" %in% names(cmp_tbl)) rownames(cmp_tbl) <- cmp_tbl$model
+cmp_tbl <- cmp_tbl[, intersect(c("elpd_diff", "se_diff", "elpd_loo", "se_elpd_loo", "p_loo",
+                                 "se_p_loo", "looic", "se_looic"), names(cmp_tbl))]
+write.csv(cmp_tbl, file.path(FIT_DIR, "fit_tps_wq0-16_catch_looic_comparisons.csv"))
 
 set.seed(1)
 base_set <- paste0("fit_tps_wq", 0:13)

@@ -110,7 +110,10 @@ run_cfg <- switch(RUN,
                      label = "SKT full record, WY2002-2023"),
   wy2017_2021 = list(years = 2017:2021, dir = "wy2017_2021_db", tag = "skt_wy1721db",
                      label = "SKT WY2017-2021 (database counts)"),
-  stop("SKT_RUN must be full or wy2017_2021"))
+  # 2026-12-03: the TPS years only (WY2018-2021), same database counts; compared with the full record.
+  wy2018_2021 = list(years = 2018:2021, dir = "wy2018_2021_db", tag = "skt_wy1821db",
+                     label = "SKT WY2018-2021 (database counts)"),
+  stop("SKT_RUN must be full, wy2017_2021 or wy2018_2021"))
 TAG       <- run_cfg$tag
 RUN_LABEL <- run_cfg$label
 OUT_DIR    <- file.path(SKT_DIR, run_cfg$dir)
@@ -477,7 +480,11 @@ compare_and_stack <- function(nums, tag) {
   cmp  <- loo_compare(loos)
   w    <- loo_model_weights(loos, method = "stacking")
   w    <- setNames(as.numeric(w), names(loos))
-  tab  <- as.data.frame(cmp) %>% rownames_to_column("fit") %>%
+  # loo >= 2.9 returns the model names in a `model` column (row names become 1, 2, ...);
+  # older loo kept them as row names. Handle both.
+  tab  <- as.data.frame(cmp)
+  tab  <- if ("model" %in% names(tab)) rename(tab, fit = model) else rownames_to_column(tab, "fit")
+  tab  <- tab %>%
     mutate(num = as.integer(sub("fit_skt_", "", fit)), stacking_weight = w[fit]) %>%
     left_join(fit_defs %>% select(num, set, fixef), by = "num")
   write_csv(tab, file.path(FIT_DIR, sprintf(paste0(TAG, "_loo_comparison_%s.csv"), tag)))
@@ -736,10 +743,13 @@ save_pdf_embedded <- function(p, file, width_cm, height_cm) {
 save_pnas <- function(p, stem, width_cm, height_cm) {
   stopifnot(width_cm %in% PNAS_W, height_cm <= 22.5)
   f <- file.path(FIG_DIR, stem)
-  save_pdf_embedded(p, paste0(f, ".pdf"), width_cm, height_cm)
+  # TIFF (or EPS) only by default; options(tps.save_pdf_png = TRUE) adds .pdf + _preview.png
+  # (user, 2026-12-03: TIFF only, appendices included).
+  pdf_png <- isTRUE(getOption("tps.save_pdf_png", FALSE))
+  if (pdf_png) save_pdf_embedded(p, paste0(f, ".pdf"), width_cm, height_cm)
   save_eps_or_tiff(p, f, width = width_cm, height = height_cm, units = "cm", dpi = 600)
-  ggsave(paste0(f, "_preview.png"), p, width = width_cm, height = height_cm, units = "cm", dpi = 200,
-         device = ragg::agg_png, bg = "white")
+  if (pdf_png) ggsave(paste0(f, "_preview.png"), p, width = width_cm, height = height_cm, units = "cm", dpi = 200,
+                      device = ragg::agg_png, bg = "white")
   invisible(f)
 }
 

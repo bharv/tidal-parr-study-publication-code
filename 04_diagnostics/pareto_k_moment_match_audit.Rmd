@@ -184,20 +184,21 @@ for (s in unique(pareto_k_audit$set)) {
 
 
 ###################################
-Result as run on 2026-08-31 (written to `fits_tps_wq_Vfix/pareto_k_summary.csv`).
+Result as run on 2026-08-31; rerun 2026-12-03 after `fit_tps_wq1` was refit on the corrected
+TPS water-body classes (written to `fits_tps_wq_Vfix/pareto_k_summary.csv`).
 
 Landscape: 1 of 8,380 observations needed moment matching (0.012%), in `fit_tps1` alone
 (max k 0.771); moment matching resolved it. All ten landscape fits end clean.
 
-Water quality: 24 of 11,452 observations needed moment matching (0.210%), spread over 9 of the
+Water quality: 26 of 11,452 observations needed moment matching (0.227%), spread over 10 of the
 14 fits, worst case 6 observations (0.733%) in `fit_tps_wq8` and `fit_tps_wq9`.
 
 Moment matching did NOT fully resolve three WQ fits:
   * fit_tps_wq3 — 2 still above 0.7 (max k 0.942)
   * fit_tps_wq8 — 2 still above 0.7 (max k 0.854)
   * fit_tps_wq9 — 5 still above 0.7 (max k 1.022)
-Their ELPD estimates are mildly unreliable. All three sit mid-pack in the LOOIC ranking (4th,
-5th, 7th) and none is the selected model, so the model comparison is not driven by them. The one
+Their ELPD estimates are mildly unreliable. All three sit mid-pack in the LOOIC ranking (8th,
+7th, 4th) and none is the selected model, so the model comparison is not driven by them. The one
 worth reporting in the methods is `fit_tps_wq9`: k > 1 means infinite importance-sampling
 variance, so the elpd contribution of those 5 points is effectively unestimated. The top-ranked
 `fit_tps_wq11` and the base `fit_tps_wq0` are both clean (0 exceedances, max k 0.68 / 0.65).

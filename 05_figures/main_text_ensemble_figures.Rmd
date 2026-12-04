@@ -92,6 +92,7 @@ cache_path    <- "cache/fast_figure_cache_kfold_countfix_per10k.rds"
 # vector .pdf and _preview.png copies.
 SAVE_PDF_PNG <- isTRUE(getOption("tps.save_pdf_png", FALSE))
 source("R/save_eps_or_tiff.R")   # E&C artwork: EPS for vector figures, TIFF only for halftones (R/save_eps_or_tiff.R)
+source("R/marquee_r46_compat.R")   # R >= 4.6 + marquee 1.4.0: legends with marquee text fail without this
 ```
 
 LOAD RAW DATA (for z -> original-unit back-transforms only)
@@ -1207,8 +1208,8 @@ combined_param_labels <- c(
   "b_Edge_TypeEmergentVegitation"  = "Emergent vegetation [88]",
   "b_Edge_TypeNaturalEdge"         = "Natural edge [43]",
   "b_Edge_TypeOpenShoal"           = "Shoal [293]",
-  "b_habitat2020Shoal"             = "**Waterbody Type**\nShoal [319;3473]\n(ref: Distrib [295;740])",
-  "b_habitat2020Terminal"          = "Terminal Channel [204;28]",
+  "b_habitat2020Shoal"             = "**Waterbody Type**\nShoal [319;3473]\n(ref: Distrib [276;740])",
+  "b_habitat2020Terminal"          = "Terminal Channel [223;28]",
   "b_water_year_day_z"             = "Water year day"
 )
 
