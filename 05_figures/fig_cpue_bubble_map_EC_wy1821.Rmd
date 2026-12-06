@@ -54,6 +54,10 @@ WY2018-2021 are shown (2026-12-05; was only the tows in each survey's final catc
   `appendix_skt_kodiak_trawl/wy2018_2021_db/data/skt_wy1821db_tow_model_data.csv`, which holds every database tow at
   the 16 stations (none dropped in WY2018-2021; checked in pub_table_catch_models_wy1821.Rmd).
   Coordinates are each tow's `Station_Longitude` / `Station_Latitude`.
+* **SKT jitter (2026-12-05):** SKT fishes 16 fixed stations, so repeat tows stack on one spot.
+  SKT tows (bubbles and crosses) are jittered uniformly within `skt_jitter_m` (700 m) of their
+  station, seed `skt_jitter_seed`, so years and repeat tows show; nearest SKT stations are
+  >= 2.1 km apart, so each cloud still reads as one station. TPS and EDSM are not jittered.
 * **Accessibility:** water-year colours are from the Okabe-Ito colour-blind-safe set, and each
   year also has its own symbol shape, so year never depends on colour alone. Every bubble has a
   black outline. No-catch crosses are grey55 (#8C8C8C, 3.4:1 on white water, above the WCAG 2.1
@@ -91,6 +95,9 @@ ring_pt      <- 0.32      # bubble outline weight (prints 0.30 pt)
 cpue_breaks  <- c(0, 2, 12, 22, 33)
 cpue_labels  <- c("0.1–2", "2.1–12", "12.1–22", "22.1–33")
 cpue_sizes   <- c(1.2, 1.75, 2.4, 3.2)   # bubble diameters: the 174-mm sizes x 84/174
+skt_jitter_m <- 700       # SKT only: tows jittered within this radius (m) of their fixed station so
+                          # repeat tows/years don't stack (nearest SKT stations are >= 2.1 km apart)
+skt_jitter_seed <- 1821   # fixed seed: the jitter is reproducible
 years        <- 2018:2021
 yr_fill      <- c("2018" = "#E69F00", "2019" = "#CC79A7", "2020" = "#56B4E9", "2021" = "#000000")
 yr_shape     <- c("2018" = 23, "2019" = 21, "2020" = 22, "2021" = 25)
@@ -127,6 +134,18 @@ tows <- bind_rows(
   mutate(survey = factor(survey, c("TPS", "EDSM", "SKT")))
 stopifnot(!anyNA(select(tows, lon, lat, n, Volume)), all(tows$Volume > 0))
 
+# SKT samples 16 fixed stations, so every tow at a station plots on the same spot and one bubble can
+# hide others (other years, same year). Jitter SKT tows (bubbles and crosses) uniformly within a disc
+# of skt_jitter_m around the station. The map extent uses the true coordinates (lon0/lat0).
+set.seed(skt_jitter_seed)
+tows <- tows %>%
+  mutate(lon0 = lon, lat0 = lat,
+         j_r = ifelse(survey == "SKT", skt_jitter_m * sqrt(runif(n())), 0),
+         j_a = runif(n(), 0, 2 * pi),
+         lat = lat + j_r * sin(j_a) / 111320,
+         lon = lon + j_r * cos(j_a) / (111320 * cos(lat0 * pi / 180))) %>%
+  select(-j_r, -j_a)
+
 pos <- tows %>% filter(n > 0) %>%
   mutate(cls = factor(cut(cpue, cpue_breaks, cpue_labels, right = TRUE),
                       c("No catch", cpue_labels)),
@@ -146,8 +165,8 @@ count(pos, survey, cls) %>% pivot_wider(names_from = cls, values_from = n, value
 
 ```{r basemap}
 hydro <- readRDS(hydro_rds)
-xlim <- range(tows$lon) + c(-1, 1) * pad_deg
-ylim <- range(tows$lat) + c(-1, 1) * pad_deg
+xlim <- range(tows$lon0) + c(-1, 1) * pad_deg
+ylim <- range(tows$lat0) + c(-1, 1) * pad_deg
 
 # Height follows from the extent (coord_sf fixes the aspect for lon/lat): no letterboxing.
 map_aspect <- diff(ylim) / (diff(xlim) * cos(mean(ylim) * pi / 180))
