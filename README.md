@@ -49,8 +49,7 @@ also works.
   habitat_edge_maps.Rmd                  edge-type and water-body maps
   fig_cpue_bubble_map_EC_wy1821.Rmd      TPS / EDSM / SKT CPUE bubble maps, WY2018-2021 (E&C one column)
   pub_table_tows_all.Rmd                 effort / catch tables (TPS, EDSM, SKT; cross-checked): full record + model datasets
-  fig_outflow_catch_rugs_EC.Rmd          daily outflow + TPS / EDSM catch rugs, WY2017-2021
-  fig_outflow_catch_rugs_SKT_EC.Rmd      same, with an SKT catch strip
+  fig_outflow_catch_rugs_SKT_EC_wy1821.Rmd  daily outflow + TPS / EDSM / SKT catch rugs, WY2018-2021
 appendix_salinity_temperature_wateryear/ salinity, temperature & water-year appendix (own README)
 appendix_skt_kodiak_trawl/               Spring Kodiak Trawl catch models: WY2017-2021 + full record WY2002-2023 (own README);
   skt_appendix_writeup.Rmd               appendix text (knits to Word)

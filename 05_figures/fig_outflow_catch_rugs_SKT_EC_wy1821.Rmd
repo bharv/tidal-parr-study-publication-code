@@ -1,15 +1,16 @@
 ---
-title: "Daily outflow and Chinook Salmon catch with SKT, WY2017-2021 (E&C figure, version 2)"
+title: "Daily outflow and Chinook Salmon catch with SKT, WY2018-2021 (E&C figure)"
 output: html_notebook
 ---
 
-**Version 2** of `fig_outflow_catch_rugs_EC.Rmd`, adding a third catch strip for the
-Spring Kodiak Trawl (SKT). Estuaries & Coasts full-page-width (174 mm) black-and-white
-figure. Columns are water years 2017-2021 sharing axes. Rows from top: daily outflow,
+Daily outflow with TPS, EDSM and Spring Kodiak Trawl (SKT) catch strips, water years
+2018-2021 (the TPS years). Replaces the WY2017-2021 version of this figure and the TPS + EDSM-only
+version (`fig_outflow_catch_rugs_EC.Rmd`), both retired 2026-12-05. Estuaries & Coasts full-page-width (174 mm) black-and-white
+figure. Columns are water years 2018-2021 sharing axes. Rows from top: daily outflow,
 TPS, EDSM and SKT catch strips.
 
-Outputs: `output_figs/outflow_catch_rugs_SKT_EC.pdf` (vector, fonts embedded),
-`.tiff` (600 dpi, LZW) and `_preview.png`. Knit from anywhere in the repository (paths resolve from the root), or run the
+Outputs: `output_figs/outflow_catch_rugs_SKT_EC_wy1821.eps` (or `.tiff`, via `save_eps_or_tiff()`)
+and `output_figs/png_previews/outflow_catch_rugs_SKT_EC_wy1821.png`. Knit from anywhere in the repository (paths resolve from the root), or run the
 chunks in order. Takes a few seconds.
 
 ## Figure caption (draft)
@@ -116,11 +117,12 @@ base_pt       <- 8        # lettering size (Helvetica)
 catch_max     <- 200      # right-axis value where the two halves meet (max daily measured catch 108)
 catch_lab     <- c(0, 10)        # labelled on each half (+ catch_max in the middle)
 catch_tick    <- c(1, 100)       # unlabelled ticks on each half
-rug_pt        <- 0.6      # hash line weight (>= 0.25 pt)
+rug_pt        <- 1.0      # hash line weight (>= 0.25 pt)
 flow_pt       <- 0.5
 bar_h_mm      <- 0.8      # EDSM Kodiak-gap bar height
 CFS_TO_CMS    <- 0.028316846592
-out_stem      <- "output_figs/outflow_catch_rugs_SKT_EC"
+out_stem      <- "output_figs/outflow_catch_rugs_SKT_EC_wy1821"
+preview_png   <- "output_figs/png_previews/outflow_catch_rugs_SKT_EC_wy1821.png"
 ```
 
 ## Outflow (Dayflow)
@@ -142,7 +144,7 @@ to_season <- function(d) {
 }
 wy_of   <- function(d) as.integer(format(d, "%Y")) + (as.integer(format(d, "%m")) >= 10)
 x_lim   <- as.Date(c("1999-12-01", "2000-06-30"))
-years   <- 2017:2021
+years   <- 2018:2021
 surveys <- c("TPS", "EDSM", "SKT")
 
 flow <- read_csv(dayflow_file, show_col_types = FALSE) %>%
@@ -312,6 +314,48 @@ stopifnot(!any(kodiak_months %in% 4:5))
 
 ## Figure
 
+## FL labels
+
+```{r fl-labels}
+# User 2026-12-03: in the first water-year column only, label the two halves of each catch
+# strip just above / below the midline: "FL≥75mm" / "FL<75mm", italic, no spaces, 8 pt (the
+# E&C minimum). Each label is three text pieces set side by side ("FL", symbol, "75mm") so
+# the symbol can be vertically centred on the capitals/digits: the ≥ and < come from the
+# Symbol font (fontface 5; a literal ≥ in Helvetica is outside WinAnsi and would force the EPS
+# to fall back to TIFF) and are raised so their middle sits at half the Helvetica cap height.
+# Glyph boxes from R's AFM files: Helvetica cap height 718; Symbol greaterequal 0-639,
+# less 0-522 (units of 1/1000 em).
+fl_pt  <- 8
+fl_gap <- 0.6   # mm between the dotted midline and the nearest edge of the capitals
+# The ≥ is the Adobe Symbol code "\263" in fontface 5. That works on both postscript() and
+# the PNG preview device; a UTF-8 ≥ gives "font width unknown" on postscript() (EPS falls
+# back to TIFF) and "®∞" on the PNG device.
+fl_piece_grob <- function(sym, above) {
+  cap  <- grid::unit(fl_pt * 0.718, "points")
+  base <- if (above) grid::unit(0.5, "npc") + grid::unit(fl_gap, "mm")
+          else grid::unit(0.5, "npc") - grid::unit(fl_gap, "mm") - cap
+  sym_h <- c(">=" = 0.639, "<" = 0.522)[[sym]]
+  gp_it  <- grid::gpar(fontfamily = "Helvetica", fontface = 3, fontsize = fl_pt, col = "black")
+  gp_sym <- grid::gpar(fontface = 5, fontsize = fl_pt, col = "black")
+  x0 <- grid::unit(1, "mm")
+  g1 <- grid::textGrob("FL", x = x0, y = base, hjust = 0, vjust = 0, gp = gp_it)
+  g2 <- grid::textGrob(if (sym == ">=") "\263" else "<",
+                       x = x0 + grid::grobWidth(g1),
+                       y = base + grid::unit(fl_pt * (0.718 - sym_h) / 2, "points"),
+                       hjust = 0, vjust = 0, gp = gp_sym)
+  g3 <- grid::textGrob("75mm", x = x0 + grid::grobWidth(g1) + grid::grobWidth(g2), y = base,
+                       hjust = 0, vjust = 0, gp = gp_it)
+  grid::gTree(children = grid::gList(g1, g2, g3))
+}
+# drawn only in the panel(s) whose facet value is in `wy` (empty panels get nothing)
+fl_label_layer <- function(wy) {
+  g <- grid::gTree(children = grid::gList(fl_piece_grob(">=", TRUE), fl_piece_grob("<", FALSE)))
+  ggplot2::layer(data = data.frame(wy = wy), stat = "identity", position = "identity",
+                 geom = ggplot2:::GeomCustomAnn, inherit.aes = FALSE,
+                 params = list(grob = g, xmin = -Inf, xmax = Inf, ymin = -Inf, ymax = Inf))
+}
+```
+
 ```{r figure, fig.width = 174/25.4, fig.height = 86/25.4}
 # ---- catch -> strip coordinates (0 = bottom edge, 1 = top edge) -------------
 frac   <- function(n) log10(n + 1) / log10(catch_max + 1)   # 0..1 of a half-strip
@@ -330,7 +374,6 @@ flow <- mutate(flow, wy = yr_fac(water_year))
 # 1 Apr-31 May every year (xmax = 1 Jun 00:00).
 stopifnot(!any(catch$survey == "TPS" & catch$water_year == 2017))
 bar_rects <- bind_rows(
-  tibble(survey = "TPS", water_year = 2017L, xmin = x_lim[1], xmax = x_lim[2]),
   tibble(survey = "EDSM", water_year = years,
          xmin = as.Date("2000-04-01"), xmax = as.Date("2000-06-01"))) %>%
   mutate(wy = yr_fac(water_year))
@@ -372,6 +415,9 @@ p_flow <- ggplot(flow, aes(x, out_cms)) +
 
 strip_plot <- function(svy, last) {
   p <- ggplot(filter(hashes, survey == svy)) +
+    geom_hline(yintercept = 0.5, colour = "black", linetype = "dotted",
+               linewidth = lwd_mm(0.4)) +
+    fl_label_layer(yr_fac(years[1])) +
     geom_segment(aes(x = x, xend = x, y = y0, yend = y1),
                  colour = "black", linewidth = lwd_mm(rug_pt), lineend = "butt") +
     # black bars over periods not sampled (added only if any: empty layers break facets)
@@ -383,11 +429,11 @@ strip_plot <- function(svy, last) {
     scale_y_continuous(limits = c(0, 1), expand = expansion(0),
                        breaks = 0.5, labels = svy,
                        sec.axis = sec_axis(~ ., breaks = sec_pos, labels = sec_lab,
-                                           name = "Daily catch")) +
+                                           name = "log(Daily Catch)")) +
     labs(x = if (last) "Month" else NULL, y = NULL) + th +
     theme(strip.text = element_blank(),
           axis.ticks.y.left = element_blank(),
-          axis.text.y.left = element_text(face = "bold", size = base_pt))
+          axis.text.y.left = element_text(face = "bold", size = base_pt + 1))
   if (!last) p <- p + theme(axis.text.x = element_blank())
   p
 }
@@ -412,9 +458,10 @@ if (SAVE_PDF_PNG) {   # global PDF/PNG toggle (default off: TIFF only)
   print(fig); invisible(dev.off())
 }
 fig_file <- save_eps_or_tiff(fig, out_stem, width = w_in, height = h_in, dpi = 600)
-if (SAVE_PDF_PNG) ggsave(paste0(out_stem, "_preview.png"), fig, width = w_in, height = h_in, dpi = 300,
-       device = ragg::agg_png, bg = "white")
+# screen preview, always written (user 2026-12-05: it travels with the image)
+dir.create(dirname(preview_png), showWarnings = FALSE)
+ggsave(preview_png, fig, width = w_in, height = h_in, dpi = 200, bg = "white")
 cat(sprintf("Saved %s%s: %.0f x %.0f mm\n", fig_file,
-            if (SAVE_PDF_PNG) " + .pdf/.png" else "", fig_width_mm, fig_height_mm))
+            if (SAVE_PDF_PNG) " + .pdf" else "", fig_width_mm, fig_height_mm))
 ```
 
