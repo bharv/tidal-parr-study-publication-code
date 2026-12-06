@@ -23,16 +23,14 @@ chunks in order. Takes a few seconds.
 > Natural Resources Agency Open Data portal (https://data.cnra.ca.gov/dataset/dayflow; accessed
 > 29 November 2026), converted from ft³ s⁻¹. Catch is from every tow in the sampling window,
 > including tows excluded from the catch models for incomplete covariate data: TPS, 880 tows;
-> EDSM, 3,682 Kodiak trawl tows plus 869 EDSM 20-mm net tows within the tidal parr study area
-> (Environmental Data Initiative package edi.415); SKT, 334 tows at the 16 SKT stations within
+> EDSM, 3,682 Kodiak trawl tows; SKT, 334 tows at the 16 SKT stations within
 > the study area (California Department of Fish and Wildlife SKT database). Each hash marks one
 > sampling day with catch, summed over all tows that day. Hashes hanging from the top edge of a
 > strip show fish with fork length (FL) ≥ 75 mm, and hashes rising from the bottom edge show
 > fish with FL < 75 mm. Hash length is log₁₀(catch + 1), read on the right axis, which runs from
 > 0 at each edge to 200 at the strip midline. Black bars mark April and May, when the EDSM Kodiak
-> trawl did not fish (EDSM catch in those months is from the 20-mm net only). Only fish with a
-> measured fork length are shown: 134 of 135 TPS fish; all 117 EDSM fish (112 Kodiak trawl, 5
-> 20-mm net); all 239 SKT fish.
+> trawl did not fish. Only fish with a measured fork length are shown: 134 of 135 TPS fish; all
+> 112 EDSM fish; all 239 SKT fish.
 
 ## Data notes
 
@@ -53,9 +51,7 @@ chunks in order. Takes a few seconds.
   against the Kodiak table: catch, measured fish and fish < 75 mm agree on every tow.
   TPS has no plus counts or multi-fish length rows, so its counts stand. Unmeasured fish
   (1 TPS in WY2018-2021; every EDSM fish was measured) are left out, not counted as ≥ 75 mm.
-* **EDSM 20-mm net:** study-area 20-mm tows from `data/EDSM_20mm.csv` (EDI edi.415
-  rev. 13) are added to the EDSM strip; see the `edsm-20mm` chunk. In WY2018-2021 they add 5 Chinook
-  (869 tows), all measured and all ≥ 75 mm (8 Apr 2020, 23 Apr and 27 Apr 2021). These tows were not used in any model.
+* **EDSM gear:** Kodiak trawl only; EDSM 20-mm net tows and catch are not shown (2026-12-05).
 * **EDSM Kodiak gap bar:** a black bar from 1 April to 31 May in every water year.
   EDSM fished no Kodiak trawl tows in April or May in WY2017-2021, anywhere: checked
   against the full EDI Kodiak table (`data/EDSM_KDTR.csv`, edi.415), whose study-area
@@ -232,66 +228,12 @@ catch %>% group_by(survey) %>%
             max_day = max(pmax(small, large)))
 ```
 
-## EDSM 20-mm net catch (study area) and gear periods
+## EDSM Kodiak gear gap
 
-The EDSM strip combines the Kodiak trawl tows used in the EDSM models with EDSM 20-mm net
-tows inside the tidal parr study area (`data/EDSM_20mm.csv`, EDI package edi.415
-revision 13). A 20-mm tow is in the study area if it falls inside the convex hull of the
-TPS, EDSM and SKT tow locations in `All_Surveys_Combined_v7.4.csv` (one hull per
-`Region2020` region), computed in UTM 10N. 20-mm tows are the distinct station + date +
-sample time + tow number (tow numbers repeat within a day at some paired-depth stations).
-Only measured 20-mm fish are plotted, as for the other surveys.
+EDSM rows show the Kodiak trawl only (2026-12-05: EDSM 20-mm net tows and catch removed). The
+black bar marks April-May, when no Kodiak trawl was fished.
 
-```{r edsm-20mm, message=FALSE}
-library(sf)
-
-# Study-area outline: one convex hull per Region2020 region, from all study-area tows.
-study_hulls <- read_csv("data/All_Surveys_Combined_v7.4.csv", show_col_types = FALSE,
-                        guess_max = 1e5) %>%
-  filter(Survey %in% c("TPS", "EDSM", "SKT")) %>%
-  st_as_sf(coords = c("Station_Longitude", "Station_Latitude"), crs = 4326) %>%
-  st_transform(26910) %>%
-  group_by(Region2020) %>% summarise() %>% st_convex_hull()
-
-e20_raw <- read_csv("data/EDSM_20mm.csv", show_col_types = FALSE, guess_max = 1e6) %>%
-  mutate(date = as.Date(SampleDate),
-         water_year = as.integer(format(date, "%Y")) + (as.integer(format(date, "%m")) >= 10))
-stopifnot(all(e20_raw$MethodCode == "20mm"))
-
-e20_tows <- e20_raw %>%
-  group_by(StationCode, date, SampleTime, TowNumber, water_year, Subregion,
-           Longitude, Latitude) %>%
-  summarise(chinook = sum(Count[CommonName %in% "Chinook Salmon"]), .groups = "drop")
-stopifnot(!anyDuplicated(select(e20_tows, StationCode, date, SampleTime, TowNumber)))
-cat("20-mm tows without coordinates (dropped):", sum(is.na(e20_tows$Longitude)), "\n")
-
-e20_tows <- e20_tows %>%
-  filter(!is.na(Longitude)) %>%
-  st_as_sf(coords = c("Longitude", "Latitude"), crs = 4326, remove = FALSE) %>%
-  st_transform(26910) %>%
-  mutate(in_study_area = lengths(st_within(., study_hulls)) > 0) %>%
-  st_drop_geometry()
-
-in_window <- function(d) to_season(d) >= x_lim[1] & to_season(d) <= x_lim[2]
-e20_fig_tows <- filter(e20_tows, in_study_area, water_year %in% years, in_window(date))
-
-# Study-area 20-mm Chinook, measured fish only (FL missing or 0 = unmeasured)
-e20_catch <- e20_raw %>%
-  filter(CommonName == "Chinook Salmon") %>%
-  semi_join(e20_fig_tows, by = c("StationCode", "date", "SampleTime", "TowNumber")) %>%
-  mutate(fl = replace_na(ForkLength, 0)) %>%
-  group_by(water_year, date) %>%
-  summarise(small = sum(Count[fl > 0 & fl < 75]), large = sum(Count[fl >= 75]),
-            unmeasured = sum(Count[fl == 0]), .groups = "drop") %>%
-  mutate(survey = "EDSM")
-e20_catch   # numbers quoted in the caption
-
-catch <- bind_rows(catch, e20_catch) %>%
-  group_by(survey, water_year, date) %>%
-  summarise(across(c(small, large, unmeasured), sum), .groups = "drop")
-stopifnot(max(c(catch$small, catch$large)) <= catch_max)
-
-# The EDSM bar marks Apr-May, when no Kodiak trawl was fished (see data notes).
+```{r kodiak-gap}
 kodiak_months <- filter(compiled, Survey == "EDSM")$Month         # all Kodiak tows, not only modelled
 stopifnot(!any(kodiak_months %in% 4:5))
 ```
