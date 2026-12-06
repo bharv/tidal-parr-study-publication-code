@@ -18,8 +18,10 @@ output:
 > render reads only the cache (~1 min). Set `force_rebuild <- TRUE` in `setup` after refitting.
 >
 > **Inputs.** fits from steps 01–03 (cache build only); model CSVs for back-transforming z-scores.
-> **Outputs.** `output_figs/combined_TPS_EDSM_*`, `output_figs/TPS_FL_*` (PDF vector + 600 dpi
-> LZW TIFF + PNG preview).
+> **Outputs.** `output_figs/TPS_FL_*` (PDF vector + 600 dpi LZW TIFF + PNG preview). The catch
+> conditional-effects and TPS/EDSM butterfly figures (`output_figs/combined_TPS_EDSM_*_wy1821`) are
+> drawn by `05_figures/wy2018_2021/07_render_wy1821_figures.R`, which re-uses this notebook's
+> function and input chunks (EDSM refit on WY2018-2021, shared-outflow conditioning).
 >
 > The salinity-included appendix versions are produced by
 > `appendix_salinity_temperature_wateryear/A07_salinity_ensemble_figures.R`, which re-uses the
@@ -1406,7 +1408,7 @@ combined_cond_plot_inputs_origscale <- modifyList(
       "habitat2020"                = "Water Body Type",
       "b_water_year_day_z"         = "Water year day (z-score)"  # no raw stats — keep z label
     ),
-    output_file = "output_figs/combined_TPS_EDSM_conditional_effects_origscale_kfold"  # no extension
+    output_file = "output_figs/combined_TPS_EDSM_conditional_effects_origscale_kfold_wy1821"  # no extension
   )
 )
 
@@ -1702,39 +1704,11 @@ cond_fl            <- figcache$cond_fl
 ```
 
 
-FIGURE 1 — Catch conditional effects, original-scale x (combined TPS + EDSM)
-NOTE: drawing this figure and THEN a butterfly figure in the same R session corrupts the
-butterfly x-axis (marquee draws the "0"/"2" tick labels as one giant "02" glyph in the
-bottom-right corner). Render the butterfly figures in a fresh session, or before this one.
-Also avoid opening a pdf(NULL) device first in batch runs: it triggers the same glitch.
-```{r fig-catch-ce-origscale, eval=FALSE, purl=FALSE}
-ens_cond_combined_orig <- combined_cond_effects_plot_cached(
-  tps_result           = cond_catch$tps_result,
-  edsm_result          = cond_catch$edsm_result,
-  wide_y_params        = combined_cond_plot_inputs_origscale$wide_y_params,
-  narrow_y_params      = combined_cond_plot_inputs_origscale$narrow_y_params,
-  param_labels         = combined_cond_plot_inputs_origscale$param_labels,
-  y_axis_label         = combined_cond_plot_inputs_origscale$y_axis_label,
-  tps_title            = combined_cond_plot_inputs_origscale$tps_title,
-  edsm_title           = combined_cond_plot_inputs_origscale$edsm_title,
-  main_title           = combined_cond_plot_inputs_origscale$main_title,
-  show_facet_subtitles = combined_cond_plot_inputs_origscale$show_facet_subtitles,
-  legend_position      = combined_cond_plot_inputs_origscale$legend_position,
-  tps_z_stats          = tps_z_stats_origscale,
-  edsm_z_stats         = edsm_z_stats_origscale,
-  facet_spec           = combined_cond_plot_inputs_origscale$facet_spec,
-  tps_rug_data         = tow_12_6_tps_wq_nona,    # ticks = observed tows (as in the SKT figures)
-  edsm_rug_data        = tow_12_6_edsm_wq_nona,
-  y_limits_wide        = CE_SHARED_Y_LIMITS$wide,   # shared with the SKT + salinity-appendix CE figs
-  y_limits_narrow      = CE_SHARED_Y_LIMITS$narrow
-)
-ens_cond_combined_orig
-if (SAVE_PDF_PNG) ggsave(paste0(combined_cond_plot_inputs_origscale$output_file, ".pdf"),
-       ens_cond_combined_orig, device = "pdf",
-       width = combined_cond_plot_inputs_origscale$output_width,
-       height = combined_cond_plot_inputs_origscale$output_height)
-save_eps_or_tiff(ens_cond_combined_orig, combined_cond_plot_inputs_origscale$output_file, width = combined_cond_plot_inputs_origscale$output_width, height = combined_cond_plot_inputs_origscale$output_height, dpi = 600)
-```
+NOTE (2026-12-05): the catch conditional-effects figure (original scale) is no longer drawn here. The submission version (EDSM refit on
+WY2018-2021, shared-outflow conditioning) is drawn and saved by
+`05_figures/wy2018_2021/07_render_wy1821_figures.R` -> `output_figs/combined_TPS_EDSM_conditional_effects_origscale_kfold_wy1821.tiff`. The function and input chunks above stay
+(the WY2018-2021 script, the salinity appendix A07 and the SKT comparison figures re-use them).
+
 
 
 FIGURE 3b — ALT4: one-column, journal-sized butterfly forest (Estuaries & Coasts)
@@ -2141,7 +2115,7 @@ butterfly_forest_alt4_inputs <- list(
   tps_annot_y  = 0.4,
   edsm_annot_y = 0.35,
 
-  output_file   = "output_figs/combined_TPS_EDSM_butterfly_forest_alt4_kfold",
+  output_file   = "output_figs/combined_TPS_EDSM_butterfly_forest_alt4_kfold_wy1821",
   output_width  = 88  / 25.4,   # 88 mm = 3.465 in.  NOTE: E&C's one-column max is 84 mm —
                                 # at 88 mm the journal may scale the figure down ~5%, which
                                 # would pull the 8 pt lettering under their 8 pt minimum.
@@ -2151,61 +2125,11 @@ butterfly_forest_alt4_inputs <- list(
 )
 ```
 
-```{r fig-butterfly-alt4}
-butterfly_forest_alt4 <- combined_cluster_butterfly_plot_alt4(
-  tps_fit_names         = fit_names_tps_catch,
-  edsm_fit_names        = fit_names_edsm_catch,
-  fit_paths             = fit_paths_all,
-  tps_criteria          = tps_criteria_cache,
-  edsm_criteria         = edsm_criteria,
-  draws_cache           = beta_draws_cache,
-  patterns_to_exclude   = butterfly_forest_alt4_inputs$patterns_to_exclude,
-  preferred_param_order = butterfly_forest_alt4_inputs$preferred_param_order,
-  param_labels          = butterfly_forest_alt4_inputs$param_labels,
-  survey_colors         = butterfly_forest_alt4_inputs$survey_colors,
-  declutter_threshold   = butterfly_forest_alt4_inputs$declutter_threshold,
-  min_weight            = butterfly_forest_alt4_inputs$min_weight,
-  x_axis_label          = butterfly_forest_alt4_inputs$x_axis_label,
-  x_limits              = butterfly_forest_alt4_inputs$x_limits,
-  slab_scale            = butterfly_forest_alt4_inputs$slab_scale,
-  band_half             = butterfly_forest_alt4_inputs$band_half,
-  slab_n                = butterfly_forest_alt4_inputs$slab_n,
-  alpha_range           = butterfly_forest_alt4_inputs$alpha_range,
-  median_tick_len       = butterfly_forest_alt4_inputs$median_tick_len,
-  outer_pad_frac_top    = butterfly_forest_alt4_inputs$outer_pad_frac_top,
-  outer_pad_frac_bottom = butterfly_forest_alt4_inputs$outer_pad_frac_bottom,
-  legend_on_param       = butterfly_forest_alt4_inputs$legend_on_param,
-  legend_x              = butterfly_forest_alt4_inputs$legend_x,
-  legend_y_nudge        = butterfly_forest_alt4_inputs$legend_y_nudge,
-  base_family           = butterfly_forest_alt4_inputs$base_family,
-  annot_size            = butterfly_forest_alt4_inputs$annot_size,
-  axis_text_y_size      = butterfly_forest_alt4_inputs$axis_text_y_size,
-  axis_text_x_size      = butterfly_forest_alt4_inputs$axis_text_x_size,
-  axis_title_size       = butterfly_forest_alt4_inputs$axis_title_size,
-  legend_text_size      = butterfly_forest_alt4_inputs$legend_text_size,
-  annot_x_gap           = butterfly_forest_alt4_inputs$annot_x_gap,
-  tps_annot_angle       = butterfly_forest_alt4_inputs$tps_annot_angle,
-  edsm_annot_angle      = butterfly_forest_alt4_inputs$edsm_annot_angle,
-  tps_annot_hjust       = butterfly_forest_alt4_inputs$tps_annot_hjust,
-  edsm_annot_hjust      = butterfly_forest_alt4_inputs$edsm_annot_hjust,
-  tps_annot_x           = butterfly_forest_alt4_inputs$tps_annot_x,
-  edsm_annot_x          = butterfly_forest_alt4_inputs$edsm_annot_x,
-  tps_annot_y           = butterfly_forest_alt4_inputs$tps_annot_y,
-  edsm_annot_y          = butterfly_forest_alt4_inputs$edsm_annot_y,
-  band_gap              = butterfly_forest_alt4_inputs$band_gap
-)
+NOTE (2026-12-05): the ALT4 butterfly forest is no longer drawn here. The submission version (EDSM refit on
+WY2018-2021, shared-outflow conditioning) is drawn and saved by
+`05_figures/wy2018_2021/07_render_wy1821_figures.R` -> `output_figs/combined_TPS_EDSM_butterfly_forest_alt4_kfold_wy1821.tiff`. The function and input chunks above stay
+(the WY2018-2021 script, the salinity appendix A07 and the SKT comparison figures re-use them).
 
-butterfly_forest_alt4
-
-if (SAVE_PDF_PNG) ggsave(paste0(butterfly_forest_alt4_inputs$output_file, ".pdf"), butterfly_forest_alt4,
-       device = "pdf", width = butterfly_forest_alt4_inputs$output_width,
-       height = butterfly_forest_alt4_inputs$output_height)
-save_eps_or_tiff(butterfly_forest_alt4, butterfly_forest_alt4_inputs$output_file, width = butterfly_forest_alt4_inputs$output_width, height = butterfly_forest_alt4_inputs$output_height, dpi = butterfly_forest_alt4_inputs$output_dpi)
-# Screen-resolution PNG preview at the true 84 x 234 mm footprint (quick review only).
-if (SAVE_PDF_PNG) ggsave(paste0(butterfly_forest_alt4_inputs$output_file, "_preview.png"), butterfly_forest_alt4,
-       device = "png", dpi = 200, width = butterfly_forest_alt4_inputs$output_width,
-       height = butterfly_forest_alt4_inputs$output_height)
-```
 
 
 FIGURE 3c — ALT5: annotation-free butterfly forest (clean variant)
@@ -2223,70 +2147,15 @@ butterfly_forest_alt5_inputs <- modifyList(butterfly_forest_alt4_inputs, list(
   outer_pad_frac_bottom = 0.5,    #   edge slabs don't clip (no annotation headroom needed here)
   legend_swatch_alpha   = 1,       # fully saturated legend colour swatches
   legend_text_face      = "bold",  # bold legend labels
-  output_file           = "output_figs/combined_TPS_EDSM_butterfly_forest_alt5_kfold"
+  output_file           = "output_figs/combined_TPS_EDSM_butterfly_forest_alt5_kfold_wy1821"
 ))
 ```
 
-```{r fig-butterfly-alt5, eval=FALSE, purl=FALSE}
-# RENDERING TOGGLED OFF (eval=FALSE): run this chunk by hand in RStudio to make ALT5.
-butterfly_forest_alt5 <- combined_cluster_butterfly_plot_alt4(
-  tps_fit_names         = fit_names_tps_catch,
-  edsm_fit_names        = fit_names_edsm_catch,
-  fit_paths             = fit_paths_all,
-  tps_criteria          = tps_criteria_cache,
-  edsm_criteria         = edsm_criteria,
-  draws_cache           = beta_draws_cache,
-  patterns_to_exclude   = butterfly_forest_alt5_inputs$patterns_to_exclude,
-  preferred_param_order = butterfly_forest_alt5_inputs$preferred_param_order,
-  param_labels          = butterfly_forest_alt5_inputs$param_labels,
-  survey_colors         = butterfly_forest_alt5_inputs$survey_colors,
-  declutter_threshold   = butterfly_forest_alt5_inputs$declutter_threshold,
-  min_weight            = butterfly_forest_alt5_inputs$min_weight,
-  x_axis_label          = butterfly_forest_alt5_inputs$x_axis_label,
-  x_limits              = butterfly_forest_alt5_inputs$x_limits,
-  slab_scale            = butterfly_forest_alt5_inputs$slab_scale,
-  band_half             = butterfly_forest_alt5_inputs$band_half,
-  slab_n                = butterfly_forest_alt5_inputs$slab_n,
-  alpha_range           = butterfly_forest_alt5_inputs$alpha_range,
-  show_annotations      = butterfly_forest_alt5_inputs$show_annotations,
-  median_tick_len       = butterfly_forest_alt5_inputs$median_tick_len,
-  median_tick_color     = butterfly_forest_alt5_inputs$median_tick_color,
-  outer_pad_frac_top    = butterfly_forest_alt5_inputs$outer_pad_frac_top,
-  outer_pad_frac_bottom = butterfly_forest_alt5_inputs$outer_pad_frac_bottom,
-  legend_on_param       = butterfly_forest_alt5_inputs$legend_on_param,
-  legend_x              = butterfly_forest_alt5_inputs$legend_x,
-  legend_y_nudge        = butterfly_forest_alt5_inputs$legend_y_nudge,
-  legend_swatch_alpha   = butterfly_forest_alt5_inputs$legend_swatch_alpha,
-  legend_text_face      = butterfly_forest_alt5_inputs$legend_text_face,
-  base_family           = butterfly_forest_alt5_inputs$base_family,
-  annot_size            = butterfly_forest_alt5_inputs$annot_size,
-  axis_text_y_size      = butterfly_forest_alt5_inputs$axis_text_y_size,
-  axis_text_x_size      = butterfly_forest_alt5_inputs$axis_text_x_size,
-  axis_title_size       = butterfly_forest_alt5_inputs$axis_title_size,
-  legend_text_size      = butterfly_forest_alt5_inputs$legend_text_size,
-  annot_x_gap           = butterfly_forest_alt5_inputs$annot_x_gap,
-  tps_annot_angle       = butterfly_forest_alt5_inputs$tps_annot_angle,
-  edsm_annot_angle      = butterfly_forest_alt5_inputs$edsm_annot_angle,
-  tps_annot_hjust       = butterfly_forest_alt5_inputs$tps_annot_hjust,
-  edsm_annot_hjust      = butterfly_forest_alt5_inputs$edsm_annot_hjust,
-  tps_annot_x           = butterfly_forest_alt5_inputs$tps_annot_x,
-  edsm_annot_x          = butterfly_forest_alt5_inputs$edsm_annot_x,
-  tps_annot_y           = butterfly_forest_alt5_inputs$tps_annot_y,
-  edsm_annot_y          = butterfly_forest_alt5_inputs$edsm_annot_y,
-  band_gap              = butterfly_forest_alt5_inputs$band_gap
-)
+NOTE (2026-12-05): the ALT5 butterfly forest is no longer drawn here. The submission version (EDSM refit on
+WY2018-2021, shared-outflow conditioning) is drawn and saved by
+`05_figures/wy2018_2021/07_render_wy1821_figures.R` -> `output_figs/combined_TPS_EDSM_butterfly_forest_alt5_kfold_wy1821.tiff`. The function and input chunks above stay
+(the WY2018-2021 script, the salinity appendix A07 and the SKT comparison figures re-use them).
 
-butterfly_forest_alt5
-
-if (SAVE_PDF_PNG) ggsave(paste0(butterfly_forest_alt5_inputs$output_file, ".pdf"), butterfly_forest_alt5,
-       device = "pdf", width = butterfly_forest_alt5_inputs$output_width,
-       height = butterfly_forest_alt5_inputs$output_height)
-save_eps_or_tiff(butterfly_forest_alt5, butterfly_forest_alt5_inputs$output_file, width = butterfly_forest_alt5_inputs$output_width, height = butterfly_forest_alt5_inputs$output_height, dpi = butterfly_forest_alt5_inputs$output_dpi)
-# Screen-resolution PNG preview at the true 84 x 234 mm footprint (quick review only).
-if (SAVE_PDF_PNG) ggsave(paste0(butterfly_forest_alt5_inputs$output_file, "_preview.png"), butterfly_forest_alt5,
-       device = "png", dpi = 200, width = butterfly_forest_alt5_inputs$output_width,
-       height = butterfly_forest_alt5_inputs$output_height)
-```
 
 
 

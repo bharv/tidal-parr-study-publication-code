@@ -27,6 +27,8 @@ also works.
   tps_catch_landscape_models.Rmd         TPS catch, landscape fits 1-10, PSIS-LOO       [support]
 02_edsm_catch_models/
   edsm_catch_kfold_models.Rmd            EDSM catch, fits 0-21, grouped 5-fold CV        [main]
+  wy2018_2021/02_run_edsm_wy1821_fits.R  EDSM catch refit on WY2018-2021 (the TPS years), fits 0-21 -> fits_edsm_wy2018_2021/
+  wy2018_2021/05_build_wy1821_weights.R  k-fold sidecars, criteria bundle, stacking weights for those fits
 03_tps_forklength_models/
   tps_forklength_kfold_models.Rmd        TPS fork length, fits 1-19, leave-one-station-out [main]
   fit9_family_comparison.Rmd             response-family check of the best FL model     [support]
@@ -38,6 +40,11 @@ also works.
   pareto_k_moment_match_audit.Rmd            PSIS-LOO Pareto-k audit
 05_figures/
   main_text_ensemble_figures.Rmd         stacked-ensemble effects + coefficient "butterfly" forests
+  wy2018_2021/                           SUBMISSION versions of the catch CE + butterfly figures (EDSM WY2018-2021):
+    wy1821_notebook.R                    knobs + exact text substitutions applied to main_text_ensemble_figures.Rmd in memory
+    06_build_wy1821_figure_cache.R       figure cache (EDSM draws/criteria re-streamed; TPS + FL copied)
+    06b_build_wy1821_ce_cache.R          catch CE at a shared outflow (2,000 cms; interactions 200/350/2,000 cms)
+    07_render_wy1821_figures.R           ce | alt4 | alt5 -> output_figs/*_wy1821.tiff + output_figs/png_previews/
   model_comparison_forest.Rmd            ELPD forest + stacking weights + covariate table
   habitat_edge_maps.Rmd                  edge-type and water-body maps
   pub_table_tows_all.Rmd                 effort / catch tables (TPS, EDSM, SKT; cross-checked): full record + model datasets
@@ -68,6 +75,7 @@ tow. Continuous covariates are z-scored within each modelling frame.
 | TPS catch (water quality, edge type) | `fits_tps_wq_Vfix/` | 818 tows | 0–13 | none | PSIS-LOO, moment matched |
 | TPS catch (landscape) | `fits_tps_landscape/` | 838 tows | 1–10 | none | PSIS-LOO, moment matched |
 | EDSM catch | `fits_edsm_countfix/` | 4,241 tows | 0–21 | `(1 | StationCode)` | grouped 5-fold CV by station |
+| EDSM catch, WY2018–2021 (catch CE + butterfly figures) | `fits_edsm_wy2018_2021/` | 3,637 tows | 0–21 | `(1 | StationCode)` | grouped 5-fold CV by station |
 | TPS fork length (gaussian) | `fits_tps_fl_kfold/` | 134 fish | 1–19 | `(1 | StationCode)` | leave-one-station-out CV (K = 69) |
 
 Ensemble effects are stacking-weighted mixtures across each set (`loo::stacking_weights`).
