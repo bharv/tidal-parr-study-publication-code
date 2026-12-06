@@ -39,7 +39,7 @@ output:
 > release `All_Surveys_Combined_v7.4.csv` recomputes those columns from the fish-level
 > sources (EDSM from `EDSM_KDTR.csv`; SKT from the CDFW SKT database). `Chinook_Salmon_Catch` and
 > every TPS value are unchanged. The EDSM catch models were fit to the corrected response
-> (`fits_edsm_countfix/`). `05_figures/pub_table_tows_all.Rmd` re-checks every EDSM and SKT tow
+> (`fits_edsm_countfix/`). `05_figures/pub_table_catch_models_wy1821.Rmd` re-checks every EDSM and SKT tow
 > against the fish-level sources.
 >
 > Extracted from the project's original exploratory notebooks

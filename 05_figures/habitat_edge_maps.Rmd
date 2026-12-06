@@ -12,11 +12,12 @@ output:
 > drawn on a TIGERweb vector water basemap (downloaded and cached on first run; see also
 > `00_data/00_download_web_data.R`).
 >
-> **Inputs.** `data/tow_12_6_tps_wq_nona.csv`, `data/tow_12_6_edsm_wq_nona_v7.4.csv`,
+> **Inputs.** `data/tow_12_6_tps_wq_nona.csv`, `fits_edsm_wy2018_2021/data/tow_12_6_edsm_wq_nona_v7.4_wy2018_2021.csv`,
 > `data/All_Surveys_Combined_v7.4.csv` (Rip Rap reference tows only),
-> `appendix_skt_kodiak_trawl/wy2017_2021_db/data/skt_wy1721db_tow_model_data.csv` (SKT stations),
+> `appendix_skt_kodiak_trawl/wy2018_2021_db/data/skt_wy1821db_tow_model_data.csv` (SKT stations),
 > `data/spatial/delta_hydro_tiger.rds`.
-> **Outputs.** `output_figs/TPS_edge_type_map.*`, `output_figs/TPS_EDSM_waterbody_map.*`.
+> **Outputs.** `output_figs/TPS_edge_type_map.*`, `output_figs/TPS_EDSM_waterbody_map_wy1821.*`
+> (+ `output_figs/png_previews/TPS_EDSM_waterbody_map_wy1821.png`).
 
 ```{r project-root, include=FALSE}
 # Every path in this notebook (data/, fits_*/, output_figs/, cache/) is relative to the
@@ -34,11 +35,12 @@ find_repo_root <- function(path = getwd()) {
 knitr::opts_knit$set(root.dir = find_repo_root())
 ```
 Two journal-format figures built from the modelled tow data
-(`data/tow_12_6_tps_wq_nona.csv`, `data/tow_12_6_edsm_wq_nona_v7.4.csv`):
+(`data/tow_12_6_tps_wq_nona.csv`; EDSM and SKT water-body panels: the WY2018-2021 model frames
+`fits_edsm_wy2018_2021/data/tow_12_6_edsm_wq_nona_v7.4_wy2018_2021.csv` and `skt_wy1821db_tow_model_data.csv`):
 
 * **`TPS_edge_type_map.*`** — 174 mm wide, six faceted panels (one per edge type),
   8 pt type throughout, in-panel corner labels, hairline black dividers.
-* **`TPS_EDSM_waterbody_map.*`** — 84 mm wide, TPS over EDSM over SKT (Spring Kodiak
+* **`TPS_EDSM_waterbody_map_wy1821.*`** — 84 mm wide, TPS over EDSM over SKT (Spring Kodiak
   Trawl, the 16 fixed stations of the SKT catch models), shared extent, each panel with its
   own legend and counts.
 
@@ -137,14 +139,15 @@ tps <- read_csv("data/tow_12_6_tps_wq_nona.csv", show_col_types = FALSE) %>%
                        "Open Shoal"          = "Shoal",
                        "Emergent Vegitation" = "Emergent Vegetation"))
 
-edsm <- read_csv("data/tow_12_6_edsm_wq_nona_v7.4.csv", show_col_types = FALSE) %>%
+# 2026-12-05: EDSM WY2018-2021 model frame (the TPS years; 3,637 tows at 882 stations)
+edsm <- read_csv("fits_edsm_wy2018_2021/data/tow_12_6_edsm_wq_nona_v7.4_wy2018_2021.csv", show_col_types = FALSE) %>%
   mutate(waterbody = recode_wb(habitat2020))
 
-# SKT: the model dataset of the main SKT catch models (WY2017-2021, database counts; 430 tows
+# SKT: the model dataset of the WY2018-2021 SKT catch models (database counts; 334 tows
 # at 16 fixed stations). skt_analysis/ in the working project, appendix_skt_kodiak_trawl/ in
 # the submission repository.
-SKT_MODEL_CSV <- c("skt_analysis/wy2017_2021_db/data/skt_wy1721db_tow_model_data.csv",
-                   "appendix_skt_kodiak_trawl/wy2017_2021_db/data/skt_wy1721db_tow_model_data.csv")
+SKT_MODEL_CSV <- c("skt_analysis/wy2018_2021_db/data/skt_wy1821db_tow_model_data.csv",
+                   "appendix_skt_kodiak_trawl/wy2018_2021_db/data/skt_wy1821db_tow_model_data.csv")
 SKT_MODEL_CSV <- SKT_MODEL_CSV[file.exists(SKT_MODEL_CSV)][1]
 stopifnot(!is.na(SKT_MODEL_CSV))
 skt <- read_csv(SKT_MODEL_CSV, show_col_types = FALSE, col_types = cols(StationCode = "c")) %>%
@@ -295,8 +298,8 @@ clears 84 mm on one row.
 
 `n` is the number of sampling locations plotted. TPS station codes are unique per
 tow-year, so a TPS marker is one tow; EDSM revisits stations, so an EDSM marker
-is one station (4,241 EDSM tows at 1,005 stations) — worth stating in the caption.
-SKT samples 16 fixed stations (430 tows, WY2017-2021), so an SKT marker is also one station;
+is one station (3,637 EDSM tows at 882 stations, WY2018-2021) — worth stating in the caption.
+SKT samples 16 fixed stations (334 tows, WY2018-2021), so an SKT marker is also one station;
 none of the 16 is a terminal channel, so the SKT legend reads `Terminal (n = 0)`.
 
 ```{r waterbody-stack, message=FALSE, warning=FALSE}
@@ -327,15 +330,17 @@ H_WB   <- W_WB * map_aspect(ext_wb) * N_WB
 
 STROKE      <- 0.14
 EMPH_STROKE <- 0.30
+# 2026-12-05: every water-body type drawn at ONE size (was a ramp: most common smallest, rarest
+# largest, Terminal 1.15), so marker size carries no meaning. Draw order (rarest on top) and the
+# Terminal white ring are kept; the ring adds ~0.3 pt to Terminal's outer diameter.
+WB_PT_SIZE  <- 0.8
 
 #' @param emph level given the white-ring treatment, or NULL
-wb_panel <- function(sfobj, label, size_range = c(0.55, 0.95),
-                     emph = "Terminal Channel", emph_size = 1.15) {
+wb_panel <- function(sfobj, label, pt_size = WB_PT_SIZE, emph = "Terminal Channel") {
   v      <- sfobj$waterbody
   counts <- sort(table(v), decreasing = TRUE)
   lv     <- names(counts)                      # most common -> rarest
-  sizes  <- setNames(seq(size_range[1], size_range[2], length.out = length(lv)), lv)
-  if (!is.null(emph) && emph %in% lv) sizes[emph] <- emph_size
+  sizes  <- setNames(rep(pt_size, length(lv)), lv)
 
   # Per-panel legend labels, so each n belongs to the map above it. Levels absent from a
   # survey (SKT has no terminal channel) are listed with n = 0, not dropped.
@@ -390,10 +395,13 @@ p_wb <- wb_panel(tps_wb_sf, "TPS") / wb_panel(edsm_wb_sf, "EDSM") /
   wb_panel(skt_wb_sf, "SKT") + NO_MARGIN
 print(p_wb)
 
-if (SAVE_PDF_PNG) ggsave("output_figs/TPS_EDSM_waterbody_map.pdf",  p_wb, width = W_WB, height = H_WB)
-save_eps_or_tiff(p_wb, "output_figs/TPS_EDSM_waterbody_map", width = W_WB, height = H_WB, dpi = 600)
-if (SAVE_PDF_PNG) ggsave("output_figs/TPS_EDSM_waterbody_map_preview.png", p_wb,
-       width = W_WB, height = H_WB, dpi = 600)
+# 2026-12-05: reviewed WY2018-2021 version (equal marker sizes), ported to output_figs/ with a
+# 200-dpi PNG preview in output_figs/png_previews/.
+if (SAVE_PDF_PNG) ggsave("output_figs/TPS_EDSM_waterbody_map_wy1821.pdf",  p_wb, width = W_WB, height = H_WB)
+save_eps_or_tiff(p_wb, "output_figs/TPS_EDSM_waterbody_map_wy1821", width = W_WB, height = H_WB, dpi = 600)
+dir.create("output_figs/png_previews", showWarnings = FALSE)
+ggsave("output_figs/png_previews/TPS_EDSM_waterbody_map_wy1821.png", p_wb,
+       width = W_WB, height = H_WB, dpi = 200, bg = "white")
 
 cat(sprintf("water body figure: %.1f x %.1f mm\n", W_WB * 25.4, H_WB * 25.4))
 cat(sprintf("clearance %.1f mm | lowest point %.4f | panel floor %.4f\n",

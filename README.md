@@ -47,10 +47,11 @@ also works.
     07_render_wy1821_figures.R           ce | alt4 | alt5 -> output_figs/*_wy1821.tiff + output_figs/png_previews/
     08_build_wy1821_coef_table.R         stacked-model coefficient table, TPS/EDSM/SKT (weight >= 0.01) -> .csv + .docx
     08b_coef_table_docx.R                Word Tables X.a-X.c (per survey, transposed) from that .csv; sourced by 08
+    ce_shared_outflow_checks_wy1821.md   record of the support checks behind the 2,000 cms / 200-350-2,000 cms choices
   model_comparison_forest.Rmd            ELPD forest + stacking weights + covariate table; EDSM = WY2018-2021 fits -> output_figs/model_comparison_edsm_kfold_lines_wy1821
   habitat_edge_maps.Rmd                  edge-type and water-body maps
   fig_cpue_bubble_map_EC_wy1821.Rmd      TPS / EDSM / SKT CPUE bubble maps, WY2018-2021 (E&C one column)
-  pub_table_tows_all.Rmd                 effort / catch tables (TPS, EDSM, SKT; cross-checked): full record + model datasets
+  pub_table_catch_models_wy1821.Rmd      tows + catch used by each WY2018-2021 model set (TPS, EDSM, SKT; cross-checked)
   fig_outflow_catch_rugs_SKT_EC_wy1821.Rmd  daily outflow + TPS / EDSM / SKT catch rugs, WY2018-2021
 appendix_salinity_temperature_wateryear/ salinity, temperature & water-year appendix (own README)
 appendix_skt_kodiak_trawl/               Spring Kodiak Trawl catch models: WY2017-2021 + full record WY2002-2023 (own README);

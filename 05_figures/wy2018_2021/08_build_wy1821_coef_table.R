@@ -16,7 +16,7 @@
 #
 # Writes output_figs/table_stacked_model_coefficients_wy1821.csv (UTF-8 with BOM, opens
 # cleanly in Excel) and, via 08b_coef_table_docx.R, the per-survey Word tables X.a-X.c
-# (.docx). Caption/footnotes: output_figs_wy2018_2021/figure_captions.txt in the working repo.
+# (.docx). Caption/footnotes: output_figs/figure_captions.txt in the working repo.
 # =============================================================================
 
 suppressPackageStartupMessages({library(brms); library(posterior); library(loo)})

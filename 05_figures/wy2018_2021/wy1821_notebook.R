@@ -17,7 +17,7 @@
 WY_RMD      <- "05_figures/main_text_ensemble_figures.Rmd"
 WY_FIT_DIR  <- "fits_edsm_wy2018_2021"
 WY_CACHE    <- "cache_wy2018_2021/fast_figure_cache_kfold_wy1821_per10k.rds"
-WY_OUT      <- "output_figs_wy2018_2021"   # WY2018-2021 figures still under review
+WY_OUT      <- "output_figs_wy2018_2021"   # only the (undrawn) z-scale CE path points here; every reviewed figure goes to WY_MAIN_OUT
 WY_MAIN_OUT <- "output_figs"               # submission folder: reviewed figures (CE + butterflies)
 WY_PREVIEW_DIR <- file.path(WY_MAIN_OUT, "png_previews")
 WY_EDSM_RAW <- file.path(WY_FIT_DIR, "data/tow_12_6_edsm_wq_nona_v7.4_wy2018_2021.csv")

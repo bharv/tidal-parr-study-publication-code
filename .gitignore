@@ -9,6 +9,7 @@
 !*.Rmd
 !*.Rproj
 !README.md
+!ce_shared_outflow_checks_wy1821.md
 !LICENSE*
 
 # never descend into data / output folders, even if they contain code-like files

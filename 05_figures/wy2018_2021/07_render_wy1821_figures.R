@@ -30,7 +30,7 @@ source("05_figures/wy2018_2021/wy1821_notebook.R")
 args    <- commandArgs(trailingOnly = TRUE)
 what    <- args[1]
 preview <- if (length(args) >= 2) args[2] else if (what %in% c("ce", "alt4", "alt5")) WY_PREVIEW_DIR else NA
-dir.create(WY_OUT, showWarnings = FALSE); dir.create(WY_MAIN_OUT, showWarnings = FALSE)
+dir.create(WY_MAIN_OUT, showWarnings = FALSE)
 
 save_preview <- function(p, name, w_in, h_in) {
   if (is.na(preview)) return(invisible())
