@@ -47,6 +47,7 @@ also works.
     07_render_wy1821_figures.R           ce | alt4 | alt5 -> output_figs/*_wy1821.tiff + output_figs/png_previews/
   model_comparison_forest.Rmd            ELPD forest + stacking weights + covariate table
   habitat_edge_maps.Rmd                  edge-type and water-body maps
+  fig_cpue_bubble_map_EC_wy1821.Rmd      TPS / EDSM / SKT CPUE bubble maps, WY2018-2021 (E&C one column)
   pub_table_tows_all.Rmd                 effort / catch tables (TPS, EDSM, SKT; cross-checked): full record + model datasets
   fig_outflow_catch_rugs_EC.Rmd          daily outflow + TPS / EDSM catch rugs, WY2017-2021
   fig_outflow_catch_rugs_SKT_EC.Rmd      same, with an SKT catch strip

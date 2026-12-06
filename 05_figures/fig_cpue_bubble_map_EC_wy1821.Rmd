@@ -1,0 +1,241 @@
+---
+title: "Chinook Salmon CPUE bubble maps: TPS, EDSM and SKT, WY2018-2021 (E&C one-column figure)"
+output:
+  html_document:
+    toc: true
+---
+
+> **Pipeline step 05 — CPUE bubble map (WY2018-2021).**
+>
+> **Inputs.** `data/tow_12_6_tps_wq_nona.csv`, `data/tow_12_6_edsm_wq_nona_v7.4.csv`,
+> `appendix_skt_kodiak_trawl/wy2018_2021_db/data/skt_wy1821db_tow_model_data.csv` (built by the SKT
+> appendix, `SKT_RUN=wy2018_2021`), `data/spatial/delta_hydro_tiger.rds`.
+> **Outputs.** `output_figs/cpue_bubble_map_EC_wy1821.eps`, `output_figs/png_previews/cpue_bubble_map_EC_wy1821.png`.
+
+```{r project-root, include=FALSE}
+# Every path in this notebook (data/, output_figs/, appendix_skt_kodiak_trawl/) is relative to the
+# REPOSITORY ROOT, not to this file's sub-folder. Walk up from the working directory to the
+# folder holding the .Rproj file, and make knitr run every chunk from there. Base R only.
+find_repo_root <- function(path = getwd()) {
+  p <- normalizePath(path)
+  while (!length(list.files(p, pattern = "\\.Rproj$"))) {
+    if (dirname(p) == p) stop("No .Rproj file found above ", path)
+    p <- dirname(p)
+  }
+  p
+}
+knitr::opts_knit$set(root.dir = find_repo_root())
+```
+
+Estuaries & Coasts one-column (84 mm) map figure, three panels stacked: TPS, EDSM, SKT, water
+years 2018-2021 (the TPS years). Each tow with catch is a bubble sized by CPUE class and coloured
+**and** shaped by water year; tows with no catch are small grey crosses.
+
+Replaces the 174-mm WY2017-2021 version of this figure (retired 2026-12-05). This is the only code
+that makes this figure.
+
+Outputs: `output_figs/cpue_bubble_map_EC_wy1821.eps` (vector, Helvetica, WinAnsi) and
+`output_figs/png_previews/cpue_bubble_map_EC_wy1821.png` (200 dpi screen preview).
+
+## Figure caption (draft)
+
+In short: fish < 75 mm fork length per 10,000 m³; only the
+tows in each survey's final catch models are shown (TPS water-quality models 818 tows; EDSM
+3,637; SKT 334 at 16 stations).
+
+## Data notes
+
+* **CPUE** = `n_l_75` / `Volume` × 10,000, per tow: measured fish < 75 mm, the response of
+  every catch model. No WY2018-2021 tow exceeds 33 (max: TPS 32.6, EDSM 15.7, SKT 16.5), so
+  the original figure's four classes are used and the "> 33" class is dropped;
+  `stopifnot(!anyNA(pos$cls))` stops the run if a tow ever exceeds 33.
+* **Sources:** TPS `data/tow_12_6_tps_wq_nona.csv` (the 818 tows of the final water-quality
+  models; the 20 tows without water-quality data are not shown); EDSM
+  `data/tow_12_6_edsm_wq_nona_v7.4.csv` filtered to WY2018-2021 (corrected fish counts; same
+  3,637 tows as the WY2018-2021 EDSM fits); SKT
+  `appendix_skt_kodiak_trawl/wy2018_2021_db/data/skt_wy1821db_tow_model_data.csv` (database counts).
+  Coordinates are each tow's `Station_Longitude` / `Station_Latitude`.
+* **Accessibility:** water-year colours are from the Okabe-Ito colour-blind-safe set, and each
+  year also has its own symbol shape, so year never depends on colour alone. Every bubble has a
+  black outline. No-catch crosses are grey55 (#8C8C8C, 3.4:1 on white water, above the WCAG 2.1
+  3:1 non-text minimum) so they recede behind the catch symbols (the black 2021 triangles were
+  lost among dark crosses).
+* **Lettering and lines:** all text 8 pt Helvetica (E&C minimum; ggspatial draws the north-arrow
+  "N" at `text_size + 2`, hence `base_pt - 2`). Every visible line prints at 0.30 pt (checked
+  with `grep -o "[0-9.]* setlinewidth"` on the EPS), above the 0.1 mm (0.28 pt) minimum. Knobs
+  print below face value: linewidth knob 0.4 -> 0.30 pt; point-stroke knob 0.32 -> 0.30 pt.
+* **Legend placement:** the legend hangs from the top-left of the EDSM panel down into the SKT
+  panel. It is drawn by the SKT plot (patchwork draws it last, so nothing covers it);
+  `legend.position.inside` y is in SKT-panel npc, so 1-2 is the EDSM panel. At 14.4 x 40.7 mm it
+  clears every tow by >= 3.7 mm and ends well above the north arrow. The no-catch key reads "0"
+  (it is a CPUE class). Re-check clearance if fonts, sizes or data change.
+* **Draw order:** largest CPUE first, so small bubbles sit on top and stay visible.
+
+```{r setup, message=FALSE}
+# Global PDF/PNG toggle (2026-12-02): write only the .tiff unless options(tps.save_pdf_png = TRUE).
+SAVE_PDF_PNG <- isTRUE(getOption("tps.save_pdf_png", FALSE))
+source("R/save_eps_or_tiff.R")   # E&C artwork: EPS for vector figures, TIFF only for halftones (R/save_eps_or_tiff.R)
+library(tidyverse)
+library(sf)
+library(patchwork)
+```
+
+## Tunable knobs
+
+```{r knobs}
+fig_width_mm <- 84        # E&C one-column width
+base_pt      <- 8         # all lettering (Helvetica)
+pad_deg      <- 0.012     # map margin around the tows (degrees)
+zero_pt      <- 0.32      # cross line weight (prints 0.30 pt; 0.6 tried, too heavy)
+zero_size    <- 0.7       # cross size (ggplot size units; 1.4 tried, too big)
+ring_pt      <- 0.32      # bubble outline weight (prints 0.30 pt)
+cpue_breaks  <- c(0, 2, 12, 22, 33)
+cpue_labels  <- c("0.1–2", "2.1–12", "12.1–22", "22.1–33")
+cpue_sizes   <- c(1.2, 1.75, 2.4, 3.2)   # bubble diameters: the 174-mm sizes x 84/174
+years        <- 2018:2021
+yr_fill      <- c("2018" = "#E69F00", "2019" = "#CC79A7", "2020" = "#56B4E9", "2021" = "#000000")
+yr_shape     <- c("2018" = 23, "2019" = 21, "2020" = 22, "2021" = 25)
+land_fill    <- "#dcdcdc"
+water_fill   <- "#ffffff"
+hydro_rds    <- "data/spatial/delta_hydro_tiger.rds"
+out_stem     <- "output_figs/cpue_bubble_map_EC_wy1821"
+preview_png  <- "output_figs/png_previews/cpue_bubble_map_EC_wy1821.png"
+```
+
+## Data
+
+```{r data}
+rd <- function(path, survey) read_csv(path, show_col_types = FALSE,
+                                       name_repair = "unique_quiet") %>%
+  transmute(survey, water_year = as.integer(water_year),
+            lon = Station_Longitude, lat = Station_Latitude,
+            n = n_l_75, Volume, cpue = 1e4 * n_l_75 / Volume)
+
+tows <- bind_rows(
+  rd("data/tow_12_6_tps_wq_nona.csv",                                     "TPS"),
+  rd("data/tow_12_6_edsm_wq_nona_v7.4.csv",                               "EDSM"),
+  rd("appendix_skt_kodiak_trawl/wy2018_2021_db/data/skt_wy1821db_tow_model_data.csv", "SKT")) %>%
+  filter(water_year %in% years) %>%
+  mutate(survey = factor(survey, c("TPS", "EDSM", "SKT")))
+stopifnot(!anyNA(select(tows, lon, lat, n, Volume)), all(tows$Volume > 0))
+
+pos <- tows %>% filter(n > 0) %>%
+  mutate(cls = factor(cut(cpue, cpue_breaks, cpue_labels, right = TRUE),
+                      c("No catch", cpue_labels)),
+         wy  = factor(water_year, years)) %>%
+  arrange(desc(cpue))                       # big first, small on top
+zero <- tows %>% filter(n == 0)
+stopifnot(!anyNA(pos$cls), max(pos$cpue) < 200)
+
+# Numbers for the caption / sanity checks
+tows %>% group_by(survey) %>%
+  summarise(tows = n(), pos_tows = sum(n > 0), fish = sum(n),
+            max_cpue = round(max(cpue), 1), .groups = "drop")
+count(pos, survey, cls) %>% pivot_wider(names_from = cls, values_from = n, values_fill = 0)
+```
+
+## Basemap and extent
+
+```{r basemap}
+hydro <- readRDS(hydro_rds)
+xlim <- range(tows$lon) + c(-1, 1) * pad_deg
+ylim <- range(tows$lat) + c(-1, 1) * pad_deg
+
+# Height follows from the extent (coord_sf fixes the aspect for lon/lat): no letterboxing.
+map_aspect <- diff(ylim) / (diff(xlim) * cos(mean(ylim) * pi / 180))
+panel_h_mm <- fig_width_mm * map_aspect
+fig_height_mm <- 3 * panel_h_mm   # legend sits inside the EDSM/SKT panels
+cat(sprintf("panel %.1f mm; figure %.0f x %.1f mm\n", panel_h_mm, fig_width_mm, fig_height_mm))
+stopifnot(fig_height_mm <= 234)   # E&C maximum page height
+```
+
+## Figure
+
+```{r figure, fig.width = 84/25.4, fig.height = 106/25.4}
+lwd_mm <- function(pt) pt * 25.4 / 72.27
+
+th <- theme_void(base_size = base_pt, base_family = "Helvetica") +
+  theme(text = element_text(colour = "black"),
+        panel.background = element_rect(fill = land_fill, colour = NA),
+        panel.border = element_rect(colour = "black", fill = NA, linewidth = lwd_mm(0.4)),
+        plot.margin = margin(0, 0, 0, 0))
+
+# Legend keys: a grey cross for no catch (labelled "0", drawn with the cross stroke), then CPUE
+# sizes as open circles; years at a mid size with their own shapes (fill + shape merge into one
+# legend). Water Year sits below CPUE (legend.box = "vertical").
+guide_spec <- guides(
+  size  = guide_legend(order = 1, ncol = 1, override.aes = list(
+    shape = c(4, rep(21, length(cpue_labels))), fill = "white", colour = c("grey55", rep("black", length(cpue_labels))),
+    stroke = lwd_mm(c(zero_pt, rep(ring_pt, length(cpue_labels)))) * 1.9)),
+  fill  = guide_legend(order = 2, ncol = 1, override.aes = list(size = 1.75)),
+  shape = guide_legend(order = 2, ncol = 1))
+
+map_panel <- function(svy, legend = FALSE, scalebar = FALSE) {
+  p <- ggplot() +
+    geom_sf(data = hydro, fill = water_fill, colour = NA) +
+    geom_point(data = filter(zero, survey == svy), aes(lon, lat), shape = 4,
+               size = zero_size, stroke = lwd_mm(zero_pt) * 1.9, colour = "grey55") +
+    geom_point(data = filter(pos, survey == svy),
+               aes(lon, lat, size = cls, fill = wy, shape = wy),
+               colour = "black", stroke = lwd_mm(ring_pt) * 1.9,
+               show.legend = TRUE) +   # TRUE: also draw keys for levels absent from a panel
+    annotate("label", x = xlim[2] - 0.006, y = ylim[2] - 0.006, label = svy,
+             hjust = 1, vjust = 1, size = base_pt / .pt, family = "Helvetica",
+             fontface = "bold", fill = "white", border.colour = NA,
+             label.padding = unit(0.8, "mm")) +
+    scale_size_manual(values = setNames(c(zero_size, cpue_sizes), c("No catch", cpue_labels)),
+                      drop = FALSE, labels = c("0", cpue_labels), name = "CPUE (per\n10,000 m³)") +
+    scale_fill_manual(values = yr_fill, drop = FALSE, name = "Water Year") +
+    scale_shape_manual(values = yr_shape, drop = FALSE, name = "Water Year") +
+    coord_sf(xlim = xlim, ylim = ylim, expand = FALSE, crs = 4326) +
+    guide_spec + th +
+    theme(legend.position = if (legend) "inside" else "none",
+          legend.position.inside = c(0, 1.97), legend.justification = c(0, 1),
+          legend.box = "vertical", legend.box.just = "left",
+          legend.box.background = element_rect(fill = "white", colour = NA),
+          legend.box.margin = margin(0.6, 0.2, 0.6, 0.3, "mm"),
+          legend.background = element_rect(fill = "white", colour = NA),
+          legend.key = element_rect(fill = "white", colour = NA),
+          legend.key.size = unit(3.0, "mm"), legend.key.spacing.y = unit(0, "mm"),
+          legend.spacing.y = unit(1, "mm"), legend.key.spacing.x = unit(0.4, "mm"),
+          legend.title = element_text(size = base_pt, lineheight = 0.95),
+          legend.text = element_text(size = base_pt, margin = margin(l = 0.4, r = 0, unit = "mm")))
+  if (scalebar) p <- p +
+    ggspatial::annotation_scale(location = "bl", width_hint = 0.18, style = "bar",
+                                unit_category = "metric", text_cex = base_pt / 12,
+                                text_family = "Helvetica", line_width = 0.4,
+                                height = unit(2.8, "mm"), pad_x = unit(10, "mm"),
+                                pad_y = unit(3, "mm")) +
+    ggspatial::annotation_north_arrow(location = "bl", height = unit(8, "mm"),
+                                      width = unit(6, "mm"), pad_x = unit(3, "mm"),
+                                      pad_y = unit(2.5, "mm"),
+                                      style = ggspatial::north_arrow_orienteering(
+                                        text_size = base_pt - 2, text_family = "Helvetica", line_width = 0.4))
+  p
+}
+
+fig <- map_panel("TPS") / map_panel("EDSM") /
+  map_panel("SKT", legend = TRUE, scalebar = TRUE)   # legend reaches up into EDSM
+  plot_annotation(theme = theme(plot.margin = margin(0, 0, 0, 0)))
+fig
+```
+
+## Export
+
+```{r export}
+dir.create(dirname(out_stem), showWarnings = FALSE)
+w_in <- fig_width_mm / 25.4; h_in <- fig_height_mm / 25.4
+if (SAVE_PDF_PNG) {   # global PDF/PNG toggle (default off: TIFF only)
+  if (capabilities("aqua")) {        # quartz embeds Helvetica on macOS
+    grDevices::quartz(file = paste0(out_stem, ".pdf"), type = "pdf", width = w_in,
+                      height = h_in, bg = "white")
+  } else grDevices::cairo_pdf(paste0(out_stem, ".pdf"), width = w_in, height = h_in)
+  print(fig); invisible(dev.off())
+}
+fig_file <- save_eps_or_tiff(fig, out_stem, width = w_in, height = h_in, dpi = 600)
+# screen preview, always written (user 2026-12-05: it travels with the EPS)
+dir.create(dirname(preview_png), showWarnings = FALSE)
+ggsave(preview_png, fig, width = w_in, height = h_in, dpi = 200, bg = "white")
+cat(sprintf("Saved %s%s: %.0f x %.1f mm\n", fig_file,
+            if (SAVE_PDF_PNG) " + .pdf" else "", fig_width_mm, fig_height_mm))
+```
