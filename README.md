@@ -45,6 +45,8 @@ also works.
     06_build_wy1821_figure_cache.R       figure cache (EDSM draws/criteria re-streamed; TPS + FL copied)
     06b_build_wy1821_ce_cache.R          catch CE at a shared outflow (2,000 cms; interactions 200/350/2,000 cms)
     07_render_wy1821_figures.R           ce | alt4 | alt5 -> output_figs/*_wy1821.tiff + output_figs/png_previews/
+    08_build_wy1821_coef_table.R         stacked-model coefficient table, TPS/EDSM/SKT (weight >= 0.01) -> .csv + .docx
+    08b_coef_table_docx.R                Word Tables X.a-X.c (per survey, transposed) from that .csv; sourced by 08
   model_comparison_forest.Rmd            ELPD forest + stacking weights + covariate table
   habitat_edge_maps.Rmd                  edge-type and water-body maps
   fig_cpue_bubble_map_EC_wy1821.Rmd      TPS / EDSM / SKT CPUE bubble maps, WY2018-2021 (E&C one column)
