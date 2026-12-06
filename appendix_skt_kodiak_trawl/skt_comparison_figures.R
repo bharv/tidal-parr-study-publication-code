@@ -199,23 +199,37 @@ n_labels <- function(bw, declutter = 0.95, min_weight = 0.01) {
     sum(w >= min_weight)
   }, 0L))
 }
-ANNOT_GAP <- 0.42
-# Vertical layout. Extra headroom above the outflow axis holds the legend (lifted clear of
-# the outflow slabs, which sit at the left of the panel) and the tallest labels; extra
-# room below the last axis holds its downward labels. Axis spacing = the template's.
+# 2026-12-06 (E&C single column, 84 mm): labels start at x = ANNOT_START (they may sit over the thin
+# slab tails), wider spacing between label lines (ANNOT_GAP, was 0.42; labels overlapped), and the
+# full-record block starts BLOCK_SHIFT label lines closer to the WY2018-2021 block.
+ANNOT_START <- 1.5
+ANNOT_GAP   <- 0.6
+BLOCK_SHIFT <- 0.5
+# Legend (2026-12-06): straddles the 30-day-outflow axis at the left, where that row has no
+# slab (WY2018-2021 swatch above the line, full record below); short two-line labels, narrow
+# swatches, text close to them. LEG_NUDGE_ROWS shifts it up (+) / down (-) in axis rows.
+# two-line labels need a markdown hard break ("  \n"); marquee renders a bare "\n" as a space
+LEG_LABELS     <- c(TPS = "WY2018-  \n2021", EDSM = "WY2002-  \n2023")   # or c("2018-21", "2002-23")
+LEG_X          <- 0.02     # legend left edge, panel-normalised
+LEG_NUDGE_ROWS <- 0
+LEG_KEY_W_MM   <- 2.2      # swatch width (narrow rectangle)
+LEG_KEY_H_MM   <- 5.5      # swatch height
+LEG_TEXT_GAP_PT <- 2       # gap between swatch and text
+# Vertical layout: headroom above the outflow axis holds its tallest labels; extra room below
+# the last axis holds its downward labels. Axis spacing = the template's.
 ROW_SP   <- 2 * 1.5 + 0.4                       # 2 * band_half + band_gap
 PAD_TOP  <- 1.35; PAD_BOT <- 0.95
 K_params <- length(intersect(names(skt_labels), unique(unlist(lapply(c(bw_wy$draws, bw_full$draws), names)))))
-LEG_NUDGE <- 0.95 * ROW_SP / (ROW_SP * (K_params - 1 + PAD_TOP + PAD_BOT))
-wy_annot_x   <- x_hi + 0.2
-full_annot_x <- wy_annot_x + n_labels(bw_wy) * ANNOT_GAP + 0.2
+LEG_NUDGE <- LEG_NUDGE_ROWS / (K_params - 1 + PAD_TOP + PAD_BOT)
+wy_annot_x   <- ANNOT_START
+full_annot_x <- wy_annot_x + (n_labels(bw_wy) - BLOCK_SHIFT) * ANNOT_GAP + 0.2
 x_right      <- full_annot_x + n_labels(bw_full) * ANNOT_GAP
 bf <- combined_cluster_butterfly_plot_alt4(
   tps_fit_names = names(bw_wy$w), edsm_fit_names = names(bw_full$w),
   fit_paths = setNames(rep(NA_character_, length(W_LOOKUP)), names(W_LOOKUP)),
   draws_cache = c(bw_wy$draws, bw_full$draws),
   preferred_param_order = names(skt_labels), param_labels = lab_bf,
-  survey_colors = bf_cols, survey_labels = bf_labs,
+  survey_colors = bf_cols, survey_labels = LEG_LABELS,
   declutter_threshold = 0.95, min_weight = 0.01,
   x_axis_label = if (RESCALE_TO_FULL) "Posterior beta (per full-record SD)"
                  else "Posterior beta estimate (z-score)",
@@ -223,17 +237,22 @@ bf <- combined_cluster_butterfly_plot_alt4(
   slab_scale = 1.5, band_half = 1.5, slab_n = 128L, band_gap = 0.4,
   alpha_range = c(0.12, 0.85), median_tick_len = 0.4,
   outer_pad_frac_top = PAD_TOP, outer_pad_frac_bottom = PAD_BOT,
-  legend_on_param = "b_out30_z", legend_x = 0.02, legend_y_nudge = LEG_NUDGE,
+  legend_on_param = "b_out30_z", legend_x = LEG_X, legend_y_nudge = LEG_NUDGE,
   base_family = "Helvetica", annot_size = 2.85, axis_text_y_size = 8.5,
   axis_text_x_size = 8, axis_title_size = 9, legend_text_size = 8,
   annot_x_gap = ANNOT_GAP, tps_annot_angle = 90, edsm_annot_angle = -90,
   tps_annot_hjust = 0, edsm_annot_hjust = 0,
-  tps_annot_x = wy_annot_x, edsm_annot_x = full_annot_x, tps_annot_y = 0.4, edsm_annot_y = 0.35)
+  tps_annot_x = wy_annot_x, edsm_annot_x = full_annot_x, tps_annot_y = 0.4, edsm_annot_y = 0.35) +
+  theme(legend.key.width  = unit(LEG_KEY_W_MM, "mm"), legend.key.height = unit(LEG_KEY_H_MM, "mm"),
+        legend.key.spacing.y = unit(0, "mm"),
+        legend.text = marquee::element_marquee(size = 8, lineheight = 0.95,
+                                               margin = margin(l = LEG_TEXT_GAP_PT, unit = "pt")))
 # Same physical axis spacing as the 16-axis, 234 mm TPS/EDSM template (15 gaps + 0.64 + 0.55
 # padding + ~1 row of x-axis), scaled to this figure's axes and padding.
 mm_per_row <- 234 / (15 + 0.64 + 0.55 + 1)
-save_set(bf, paste0(WY_CFG$stem, "_butterfly_forest_alt4"), 88 / 25.4,
+save_set(bf, paste0(WY_CFG$stem, "_butterfly_forest_alt4"), 84 / 25.4,   # E&C one column
          mm_per_row * (K_params - 1 + PAD_TOP + PAD_BOT + 1) / 25.4)
+if (Sys.getenv("SKT_ONLY") == "butterfly") quit(save = "no")   # quick iteration on figure 1
 
 # =============================================================================
 # 2. Conditional effects, one column per record (original units, rug = observed tows)
