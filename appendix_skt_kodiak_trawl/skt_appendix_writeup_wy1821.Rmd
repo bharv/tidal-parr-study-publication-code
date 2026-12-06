@@ -34,7 +34,6 @@ SKT <- SKT[dir.exists(SKT)][1]
 stopifnot(!is.na(SKT))
 WY  <- file.path(SKT, "wy2018_2021_db")     # WY2018-2021 (TPS years), database counts
 FR  <- file.path(SKT, "full_record")        # WY2002-2023, database counts
-DB17 <- file.path(SKT, "wy2017_2021_db")    # only for the compiled-table vs database check
 
 # Figures drawn by skt_comparison_figures.R (TIFF/EPS in comparison_figs/; PNG copies for
 # knitting in comparison_figs/png_previews/)
@@ -54,8 +53,9 @@ tows_fr <- rd(FR, "data", "skt_full_tow_model_data.csv")
 tows_wy <- rd(WY, "data", "skt_wy1821db_tow_model_data.csv")
 stopifnot(nrow(tows_fr) == 1794, nrow(tows_wy) == 334, all(tows_wy$water_year %in% 2018:2021))
 
-# compiled vs database check (made on WY2017-2021, which contains the TPS years)
-tows_17 <- rd(DB17, "data", "skt_wy1721db_tow_model_data.csv")
+# compiled vs database check on WY2017-2021 (the compiled table's SKT years), against the
+# full-record database build (the separate WY2017-2021 database run was retired 2026-12-05)
+tows_17 <- tows_fr %>% filter(water_year %in% 2017:2021)
 comp    <- rd(SKT, "data", "skt_tow_model_data.csv")
 chk <- inner_join(comp %>% mutate(k = paste(StationCode, date)),
                   tows_17 %>% mutate(k = paste(StationCode, date)), by = "k",

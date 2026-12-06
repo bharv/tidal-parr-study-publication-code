@@ -14,8 +14,8 @@
 # After fitting:
 #   Rscript appendix_skt_kodiak_trawl/skt_full_run_fits.R post          # comparison, DHARMa, cache, figures
 #   SKT_SKIP_DHARMA=TRUE Rscript appendix_skt_kodiak_trawl/skt_full_run_fits.R post   # figures only
-# WY2017-2021 refit from database counts (outputs in appendix_skt_kodiak_trawl/wy2017_2021_db/):
-#   SKT_RUN=wy2017_2021 Rscript appendix_skt_kodiak_trawl/skt_full_run_fits.R [nums|post]
+# WY2018-2021 (TPS years) refit from database counts (outputs in appendix_skt_kodiak_trawl/wy2018_2021_db/):
+#   SKT_RUN=wy2018_2021 Rscript appendix_skt_kodiak_trawl/skt_full_run_fits.R [nums|post]
 #   Rscript appendix_skt_kodiak_trawl/skt_full_run_fits.R codend        # cod-end mesh sensitivity (top 2)
 # =============================================================================
 

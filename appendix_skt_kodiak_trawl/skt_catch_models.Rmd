@@ -6,8 +6,8 @@ output: html_notebook
 > **Superseded response (Dec 2026).** The fits saved by an earlier run of this notebook used the
 > SKT `n_l_75` from the original `All_Surveys_Combined_v7.3.csv`, which counted each *distinct*
 > fork length once per tow (78 fish < 75 mm instead of the true 139 on these 416 tows). The
-> reported WY2017-2021 SKT results are the database-count refit
-> (`skt_full_record_appendix.Rmd`, `SKT_RUN=wy2017_2021`, 430 tows). This notebook now reads
+> reported SKT results are the database-count runs of `skt_full_record_appendix.Rmd` (full
+> record and `SKT_RUN=wy2018_2021`; the WY2017-2021 database run was retired 2026-12-05). This notebook now reads
 > the count-corrected `All_Surveys_Combined_v7.4.csv`, so a rerun reproduces the true
 > counts; it is kept for its turbidity-fill work and as the 416-tow cross-check.
 

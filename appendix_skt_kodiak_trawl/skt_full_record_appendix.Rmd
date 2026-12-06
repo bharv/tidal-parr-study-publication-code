@@ -21,9 +21,10 @@ more independent range of conditions than five years do.
 | `appendix_skt_kodiak_trawl/full_record/figs/` | figures (`skt_full_*`, `sal_skt_full_*`) |
 | `appendix_skt_kodiak_trawl/skt_full_run_fits.R` | command-line runner (calls this notebook's chunks) |
 
-**Second run, same code.** Setting the environment variable `SKT_RUN=wy2017_2021` refits WY2017-2021
-only, from the database counts, into `appendix_skt_kodiak_trawl/wy2017_2021_db/` (files tagged `skt_wy1721db`).
-It replaces the response of the original WY2017-2021 notebook, which came from
+**Second run, same code.** Setting the environment variable `SKT_RUN=wy2018_2021` refits the TPS
+years (WY2018-2021) only, from the database counts, into `appendix_skt_kodiak_trawl/wy2018_2021_db/` (files
+tagged `skt_wy1821db`). (A WY2017-2021 run, `wy2017_2021_db/`, was retired 2026-12-05.) The database
+build replaces the response of the original WY2017-2021 notebook, which came from
 `All_Surveys_Combined_v7.3.csv`. That file counted each *distinct* fork length once per tow, so
 fish of the same length in one tow were dropped: 1,928 measured fish instead of 2,826 at these 16
 stations in WY2002-2021, and 390 instead of 583 fish < 75 mm. Its other SKT values (volume,
@@ -101,19 +102,18 @@ Config: the only place paths are set.
 SKT_DIR    <- "appendix_skt_kodiak_trawl"
 SRC_DIR    <- file.path(SKT_DIR, "data")                 # SKT.accdb + metadata (read only)
 EXPORT_DIR <- file.path(SRC_DIR, "csv_export")           # tables exported from SKT.accdb
-# Two runs share this notebook. SKT_RUN=full (default): every year. SKT_RUN=wy2017_2021: the
-# TPS/EDSM years refitted from the database counts (the original WY2017-2021 notebook used the
-# combined-file counts, which drop repeated lengths within a tow). Each run has its own folder.
+# Two runs share this notebook. SKT_RUN=full (default): every year. SKT_RUN=wy2018_2021: the TPS
+# years refitted from the database counts (the original WY2017-2021 notebook used the combined-file
+# counts, which drop repeated lengths within a tow; the WY2017-2021 database run was retired
+# 2026-12-05). Each run has its own folder.
 RUN <- Sys.getenv("SKT_RUN", "full")
 run_cfg <- switch(RUN,
   full        = list(years = 2002:2023, dir = "full_record",    tag = "skt_full",
                      label = "SKT full record, WY2002-2023"),
-  wy2017_2021 = list(years = 2017:2021, dir = "wy2017_2021_db", tag = "skt_wy1721db",
-                     label = "SKT WY2017-2021 (database counts)"),
   # 2026-12-03: the TPS years only (WY2018-2021), same database counts; compared with the full record.
   wy2018_2021 = list(years = 2018:2021, dir = "wy2018_2021_db", tag = "skt_wy1821db",
                      label = "SKT WY2018-2021 (database counts)"),
-  stop("SKT_RUN must be full, wy2017_2021 or wy2018_2021"))
+  stop("SKT_RUN must be full or wy2018_2021"))
 TAG       <- run_cfg$tag
 RUN_LABEL <- run_cfg$label
 OUT_DIR    <- file.path(SKT_DIR, run_cfg$dir)

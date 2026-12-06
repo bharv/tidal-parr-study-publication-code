@@ -15,7 +15,7 @@ Existing fits are never overwritten (a fit is skipped when its LOO sidecar exist
 | `skt_catch_models.Rmd` | WY2017–2021 (the TPS/EDSM years), counts from `data/All_Surveys_Combined_v7.4.csv` (**superseded** by the database run; see note 1) |
 | `skt_run_fits.R` | command-line runner for that notebook: `[nums\|post]` |
 | `skt_00_download_turbidity.R` | CDEC + USGS sonde turbidity → daily station table (documentation only; turbidity is not in the models) |
-| `skt_full_record_appendix.Rmd` | the SKT database analysis. Runs chosen by `SKT_RUN`: `full` (WY2002–2023), `wy2018_2021` (the TPS years) and `wy2017_2021` (WY2017–2021 refit from database counts; no longer in the write-up) |
+| `skt_full_record_appendix.Rmd` | the SKT database analysis. Runs chosen by `SKT_RUN`: `full` (WY2002–2023), `wy2018_2021` (the TPS years). The `wy2017_2021` run (WY2017–2021 database refit) was retired 2026-12-05 |
 | `skt_full_run_fits.R` | runner for that notebook: `[nums\|data\|post\|codend]` |
 | `skt_comparison_figures.R` | figures that set WY2018–2021 and the full record side by side (appendix Figs. S1–S7): butterfly coefficient forest, conditional effects with observed-tow rugs, model comparison per run, and the Secchi-depth effect at Estuaries & Coasts size. Draws from the figure caches with the main-text plotting functions (`05_figures/`); no fits loaded. Output `comparison_figs/` (TIFF/EPS) + `comparison_figs/png_previews/` |
 | `skt_build_ce_highflow_cache.R` | conditional effects for the comparison figure with Secchi, salinity, temperature and water-body type at each record's own 90th-percentile 30-day outflow → `<run>/cache/<tag>_ce_highflow_cache.rds`. Loads the fits, so it runs in the working project; the caches are copied here |
@@ -30,7 +30,7 @@ Rscript appendix_skt_kodiak_trawl/skt_build_ce_highflow_cache.R     # working pr
 Rscript appendix_skt_kodiak_trawl/skt_comparison_figures.R          # side-by-side figures (after both posts)
 ```
 
-Outputs go to `full_record/`, `wy2018_2021_db/`, `wy2017_2021_db/` (database runs) and `data/`, `fits/`, `cache/`,
+Outputs go to `full_record/`, `wy2018_2021_db/` (database runs) and `data/`, `fits/`, `cache/`,
 `figs/` (the combined-file WY2017–2021 run), each with `data/ fits/ cache/ figs/` inside.
 
 ## Data sources
@@ -66,8 +66,8 @@ repository is code-only).
    Chinook vs 1,928, and 583 < 75 mm vs 390 (16 stations, WY2002–2021). For WY2017–2021 the
    database gives 139 fish < 75 mm vs 78. The `wy2017_2021` run refits those years from the
    database; conclusions are unchanged and effects slightly stronger (outflow +0.94 vs +0.81,
-   Secchi −1.78 vs −1.68). **The reported WY2017–2021 results are the database run**
-   (`wy2017_2021_db/`). On the 416 tows both sources share, the expanded count
+   Secchi −1.78 vs −1.68). That database run (`wy2017_2021_db/`) was retired
+   2026-12-05; the reported SKT runs are the full record and WY2018–2021 (`wy2018_2021_db/`). On the 416 tows both sources share, the expanded count
    `round(catch × n_l_75 / N_Meas)` reproduces the database count exactly on all 416 tows, and the
    raw combined-file count differs on 4 tows that hold the whole 61-fish shortfall; the database
    adds 14 tows missing from the combined file (15 Chinook, none < 75 mm). The project's
@@ -86,7 +86,7 @@ repository is code-only).
 | run | tows | fish < 75 mm | top stacking weights | out30 | Secchi |
 |---|---|---|---|---|---|
 | WY2017–2021, combined-file counts (**superseded**) | 416 | 78 | 19, 20, 11 | +0.81 [0.39, 1.38] | −1.68 [−2.50, −0.99] |
-| WY2017–2021, database counts | 430 | 139 | 19 (0.30), 14 (0.25), 20 (0.22), 11 (0.18) | +0.94 [0.57, 1.36] | −1.78 [−2.50, −1.15] |
+| WY2017–2021, database counts (retired 2026-12-05) | 430 | 139 | 19 (0.30), 14 (0.25), 20 (0.22), 11 (0.18) | +0.94 [0.57, 1.36] | −1.78 [−2.50, −1.15] |
 | full record WY2002–2023 | 1,794 | 662 | 19 (0.41), 11 (0.34), 18 (0.14) | +0.62 [0.44, 0.81] | −0.80 [−1.01, −0.61] |
 
 Full record also: distance downstream −0.90 [−1.18, −0.54]; distance off main stem × outflow
