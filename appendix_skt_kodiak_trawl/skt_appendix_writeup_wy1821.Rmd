@@ -70,7 +70,12 @@ q90 <- function(d) unname(quantile(cms(d), 0.9))
 near_hi <- function(d) cms(d) >= 0.75 * q90(d)
 f0 <- function(x) formatC(round(x, -1), format = "d", big.mark = ",")
 pc <- function(x) sprintf("%.0f%%", 100 * x)
-hi_txt <- function(d) sprintf("%d tows, %d with catch of parr < 75 mm, from %s", sum(near_hi(d)),
+# tows at or above the 90th percentile: share of positive tows; catch per volume vs other tows
+ge90 <- function(d) cms(d) >= q90(d)
+pos90 <- function(d) pc(mean(ge90(d)[d$n_l_75 > 0]))
+cpue_ratio <- function(d) { h <- ge90(d)
+  sprintf("%.1f", (sum(d$n_l_75[h]) / sum(d$Volume[h])) / (sum(d$n_l_75[!h]) / sum(d$Volume[!h]))) }
+hi_txt <- function(d) sprintf("%d tows, %d with catch, from %s", sum(near_hi(d)),
   sum(d$n_l_75[near_hi(d)] > 0), {wy <- sort(unique(d$water_year[near_hi(d) & d$n_l_75 > 0]))
   if (length(wy) == 1) paste("WY", wy) else paste(length(wy), "water years")})
 
@@ -345,7 +350,7 @@ figc("model_comparison_skt_full_loo_lines")
 figc("skt_wy1821_vs_full_butterfly_forest_alt4")
 ```
 
-```{r fig-s4, fig.cap = sprintf("**Figure S4.** Stacked-ensemble conditional effects on expected catch of parr < 75 mm per 10,000 m³ swept, WY2018–2021 (left) and full record WY2002–2023 (right): posterior median (line) and 90%% interval (band), population level. Each column is conditioned on its own record. The Secchi-depth and water-body-type panels are drawn at that record's 90th-percentile 30-day outflow (%s cms in WY2018–2021, %s cms in the full record), where catch rates were highest (the tows near it are %s of all tows but caught %s of the parr < 75 mm in WY2018–2021; %s and %s in the full record), rather than at mean outflow, where expected catch is near zero; the other continuous covariates are at their record means, water-year day at its mean and water-body type at its reference level (Distributary). The outflow panel holds the other covariates at their means. Interaction panels show three outflow levels (10th, 50th and 90th percentiles of each record). Lines and bands are solid over the covariate range observed in tows near the conditioning outflow (at least 75%% of the 90th-percentile value: WY2018–2021, %s; full record, %s; for the 10th and 50th percentiles, tows within ±25%%) and dashed with a faint band outside it. Ticks along the x-axes mark the observed tows; on the non-outflow panels, black ticks are tows near the 90th-percentile outflow and grey ticks are all other tows. All tows are in the fits; the colour only shows which covariate values occurred at high outflow. The y-axes (0–15 for outflow, 0–5 for all other panels) are the same as in the main-text TPS and EDSM conditional-effects figure. Bands that exceed them are cut off at the top; on the water-body-type panel, an arrow marks an interval that runs past the top, and its upper bound is printed beside it.", f0(q90(tows_wy)), f0(q90(tows_fr)), pc(mean(near_hi(tows_wy))), pc(sum(tows_wy$n_l_75[near_hi(tows_wy)]) / sum(tows_wy$n_l_75)), pc(mean(near_hi(tows_fr))), pc(sum(tows_fr$n_l_75[near_hi(tows_fr)]) / sum(tows_fr$n_l_75)), hi_txt(tows_wy), hi_txt(tows_fr)), out.width = "100%"}
+```{r fig-s4, fig.cap = sprintf("**Figure S4.** Stacked-ensemble conditional effects on expected catch of parr < 75 mm per 10,000 m³ swept, WY2018–2021 (left) and full record WY2002–2023 (right): posterior median (line) and 90%% interval (band), population level. Each column is conditioned on its own record, since the question is whether the WY2018–2021 inference holds over the longer record. Secchi-depth and water-body-type panels are drawn at the record's 90th-percentile 30-day outflow (%s and %s cms), the top interaction level, because catch rates were higher there, although catch was not confined to high flow: tows at or above it (10%% of tows) were %s and %s of positive tows and caught %s and %s times as many parr per volume as other tows. Within each model, under the log link, proportional effects do not depend on this value, which sets only the CPUE scale. Other continuous covariates are at record means, water-year day at its mean and water-body type at Distributary; the outflow panel holds all others at their means; interaction panels show each record's 10th, 50th and 90th percentiles. Lines and bands are solid over the covariate range in tows near the conditioning outflow (≥ 75%% of the 90th percentile: WY2018–2021, %s; full record, %s; ±25%% for the 10th and 50th percentiles) and dashed with a faint band outside it. X-axis ticks mark observed tows, black near the 90th-percentile outflow and grey otherwise (all tows are in the fits). Y-axes (0–15 outflow, 0–5 otherwise) match the main-text TPS/EDSM figure; bands are cut off at the top, and an arrow with the printed upper bound marks a water-body interval that exceeds it.", f0(q90(tows_wy)), f0(q90(tows_fr)), pos90(tows_wy), pos90(tows_fr), cpue_ratio(tows_wy), cpue_ratio(tows_fr), hi_txt(tows_wy), hi_txt(tows_fr)), out.width = "100%"}
 figc("skt_wy1821_vs_full_conditional_effects_origscale")
 ```
 
@@ -390,7 +395,7 @@ figc("sal_model_comparison_skt_wy1821db_loo_lines")
 figc("sal_model_comparison_skt_full_loo_lines")
 ```
 
-```{r fig-s7, fig.cap = "**Figure S7.** Stacked-ensemble conditional effects with the salinity and temperature models included in the ensemble, WY2018–2021 (left) and full record WY2002–2023 (right), as in Fig. S4 (same conditioning, solid/dashed ranges, rug colours and y-axes), with a salinity row added. Salinities above about 7 PSU (WY2018–2021) and 5 PSU (full record) were not sampled near the 90th-percentile outflow, so most of each salinity curve is dashed.", out.width = "100%"}
+```{r fig-s7, fig.cap = "**Figure S7.** Stacked-ensemble conditional effects with the salinity and temperature models included in the ensemble, WY2018–2021 (left) and full record WY2002–2023 (right), as in Fig. S4 (same conditioning at each record's 90th-percentile outflow, for the same reason; same solid/dashed ranges, rug colours and y-axes), with a salinity row added. Salinities above about 7 PSU (WY2018–2021) and 5 PSU (full record) were not sampled near the 90th-percentile outflow, so most of each salinity curve is dashed.", out.width = "100%"}
 figc("sal_skt_wy1821_vs_full_conditional_effects_origscale")
 ```
 
