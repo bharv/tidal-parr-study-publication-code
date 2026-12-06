@@ -9,15 +9,14 @@
 #                       in output_figs/png_previews/. These replace the old *_kfold_countfix figures,
 #                       whose drawing chunks were removed from 05_figures/main_text_ensemble_figures.Rmd; the
 #                       drawing code now lives HERE.
-#   comparison       -> output_figs_wy2018_2021/ (still under review)
+#   comparison       -> moved 2026-12-05: 05_figures/model_comparison_forest.Rmd now reads the WY2018-2021
+#                       EDSM fits itself and writes output_figs/model_comparison_edsm_kfold_lines_wy1821
 #
 # One figure per process (marquee glyph glitch: never draw a butterfly after the CE figure):
 #   Rscript 05_figures/wy2018_2021/07_render_wy1821_figures.R ce          # catch CE, original scale (needs 06b)
 #   Rscript 05_figures/wy2018_2021/07_render_wy1821_figures.R alt4        # butterfly, annotated
 #   Rscript 05_figures/wy2018_2021/07_render_wy1821_figures.R alt5        # butterfly, clean
-#   Rscript 05_figures/wy2018_2021/07_render_wy1821_figures.R comparison  # EDSM model-comparison lines
-# Optional second argument: folder for PNG previews. Default: output_figs/png_previews for
-# ce/alt4/alt5, none for comparison.
+# Optional second argument: folder for PNG previews. Default: output_figs/png_previews.
 #
 # CE figure (2026-12-05): catch CE from WY_CE_CACHE (06b, shared-outflow conditioning); continuous
 # non-outflow curves solid over the covariate range seen in tows near the conditioning outflow
@@ -222,16 +221,9 @@ if (what == "ce") {
   save_preview(bf, basename(bi$output_file), bi$output_width, bi$output_height)
 
 } else if (what == "comparison") {
-  ch <- rmd_chunks("05_figures/model_comparison_forest.Rmd", list(
-    c('OUT_DIR <- "output_figs"', sprintf('OUT_DIR <- "%s"', WY_OUT)),
-    c('readRDS("fits_edsm_countfix/kfold5_station_criteria_bundle.rds")',
-      sprintf('readRDS("%s/kfold5_station_criteria_bundle.rds")', WY_FIT_DIR)),
-    c('read_comparison("fits_edsm_countfix/fit_edsm_topmods_catch_kfold5_station_comparisons.csv")',
-      sprintf('read_comparison("%s/fit_edsm_topmods_catch_kfold5_station_comparisons.csv")', WY_FIT_DIR)),
-    c('"model_comparison_edsm_kfold_lines.png"', '"model_comparison_edsm_kfold_lines_wy1821.png"')))
-  todo <- names(ch)[seq_len(match("fig-edsm-lines", names(ch)))]   # stop before the TPS-only figures
-  for (l in todo) { message(">> chunk ", l); eval(parse(text = ch[[l]]), envir = globalenv()) }
-  save_preview(fig_edsm_lines, "model_comparison_edsm_kfold_lines_wy1821", 10, 8.5)
+  # Moved 2026-12-05: the reviewed WY2018-2021 EDSM comparison figure is drawn by
+  # 05_figures/model_comparison_forest.Rmd (EDSM inputs now fits_edsm_wy2018_2021/), straight to output_figs/.
+  stop("comparison figure moved: render 05_figures/model_comparison_forest.Rmd")
 
 } else stop("unknown figure: ", what)
 message("done: ", what)

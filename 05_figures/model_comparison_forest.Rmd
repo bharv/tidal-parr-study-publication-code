@@ -48,7 +48,7 @@ The three sets and the predictive criterion behind their ELPD:
 | folder                | criterion (ELPD)                                  |
 |-----------------------|---------------------------------------------------|
 | `fits_tps_wq_Vfix/`   | PSIS-LOO with moment matching                     |
-| `fits_edsm_countfix/` | grouped K-fold CV on `(1 | StationCode)`          |
+| `fits_edsm_wy2018_2021/` | grouped K-fold CV on `(1 | StationCode)`       |
 | `fits_tps_fl_kfold/`  | grouped K-fold CV on `(1 | StationCode)`          |
 
 Stacking weights are recomputed here **exactly** the way `Ensemble_cod_effect_plots_kfold.Rmd`
@@ -282,11 +282,12 @@ read_comparison <- function(path) {
 ## --- EDSM: K-fold, weights from the pre-bundled criteria (no fits loaded) ----
 edsm_nums  <- 0:21
 edsm_fits  <- paste0("fit_edsm_", edsm_nums)
-# EDSM refit on the count-corrected n_l_75 (Dec 2026); same station folds as before.
-edsm_bundle <- readRDS("fits_edsm_countfix/kfold5_station_criteria_bundle.rds")
+# 2026-12-05: EDSM refit on WY2018-2021 (the TPS years; fits 0-21, count-corrected n_l_75,
+# 3,637 tows); replaces the WY2017-2021 count-fix set, which is no longer drawn.
+edsm_bundle <- readRDS("fits_edsm_wy2018_2021/kfold5_station_criteria_bundle.rds")
 edsm_crit   <- edsm_bundle[edsm_fits]                       # named, full set
 w_edsm      <- stacking_weights_from_criteria(edsm_crit)
-comp_edsm   <- read_comparison("fits_edsm_countfix/fit_edsm_topmods_catch_kfold5_station_comparisons.csv")
+comp_edsm   <- read_comparison("fits_edsm_wy2018_2021/fit_edsm_topmods_catch_kfold5_station_comparisons.csv")
 
 ## --- TPS fork length: K-fold, weights from the lightweight kfold sidecars ----
 fl_nums   <- 1:19
@@ -525,8 +526,13 @@ fig_edsm_lines <- make_comparison_figure(
   criterion_lab = "grouped K-fold CV on (1 | StationCode)",
   cell_aspect = 1.40, v_border = 0.06, style = "lines")
 fig_edsm_lines
-save_figure(fig_edsm_lines, "model_comparison_edsm_kfold_lines.png",
+# 2026-12-05: reviewed WY2018-2021 version, ported to output_figs/ (submission) with a
+# 200-dpi PNG preview in output_figs/png_previews/.
+save_figure(fig_edsm_lines, "model_comparison_edsm_kfold_lines_wy1821.png",
             n_rows = nrow(g_edsm$df), n_cov = length(g_edsm$cov_cols))
+dir.create(file.path(OUT_DIR, "png_previews"), showWarnings = FALSE)
+ggplot2::ggsave(file.path(OUT_DIR, "png_previews", "model_comparison_edsm_kfold_lines_wy1821.png"),
+                fig_edsm_lines, width = 10, height = 8.5, dpi = 200, bg = "white")
 ```
 
 ```{r fig-tps-wq-lines, fig.width=10, fig.height=6.5}
