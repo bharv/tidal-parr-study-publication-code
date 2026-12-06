@@ -11,24 +11,26 @@ Existing fits are never overwritten (a fit is skipped when its LOO sidecar exist
 
 | file | what it does |
 |---|---|
-| `skt_appendix_writeup.Rmd` | **the appendix text** (knits to Word): both database runs side by side, full-record summary table (Table S1), model comparison, ensemble coefficients, diagnostics, cod-end and salinity notes. Reads only the saved tables and figures, no fits |
+| `skt_appendix_writeup_wy1821.Rmd` | **the appendix text** (knits to Word): the TPS years (WY2018–2021) and the full record side by side, full-record summary table, model comparison, ensemble coefficients, diagnostics, cod-end and salinity notes. Reads only the saved tables and figures (`comparison_figs/png_previews/`), no fits. (The WY2017–2021 write-up was retired 2026-12-05.) |
 | `skt_catch_models.Rmd` | WY2017–2021 (the TPS/EDSM years), counts from `data/All_Surveys_Combined_v7.4.csv` (**superseded** by the database run; see note 1) |
 | `skt_run_fits.R` | command-line runner for that notebook: `[nums\|post]` |
 | `skt_00_download_turbidity.R` | CDEC + USGS sonde turbidity → daily station table (documentation only; turbidity is not in the models) |
-| `skt_full_record_appendix.Rmd` | the SKT database analysis. Two runs, chosen by `SKT_RUN`: `full` (WY2002–2023) and `wy2017_2021` (WY2017–2021 refit from database counts) |
+| `skt_full_record_appendix.Rmd` | the SKT database analysis. Runs chosen by `SKT_RUN`: `full` (WY2002–2023), `wy2018_2021` (the TPS years) and `wy2017_2021` (WY2017–2021 refit from database counts; no longer in the write-up) |
 | `skt_full_run_fits.R` | runner for that notebook: `[nums\|data\|post\|codend]` |
-| `skt_comparison_figures.R` | figures that set the two database runs side by side (appendix Figs. S1–S8): butterfly coefficient forest, conditional effects with observed-tow rugs, model comparison per run, and the Secchi-depth effect at Estuaries & Coasts size. Draws from the two figure caches with the main-text plotting functions (`05_figures/`); no fits loaded. Output `comparison_figs/` |
+| `skt_comparison_figures.R` | figures that set WY2018–2021 and the full record side by side (appendix Figs. S1–S7): butterfly coefficient forest, conditional effects with observed-tow rugs, model comparison per run, and the Secchi-depth effect at Estuaries & Coasts size. Draws from the figure caches with the main-text plotting functions (`05_figures/`); no fits loaded. Output `comparison_figs/` (TIFF/EPS) + `comparison_figs/png_previews/` |
+| `skt_build_ce_highflow_cache.R` | conditional effects for the comparison figure with Secchi, salinity, temperature and water-body type at each record's own 90th-percentile 30-day outflow → `<run>/cache/<tag>_ce_highflow_cache.rds`. Loads the fits, so it runs in the working project; the caches are copied here |
 
 ```bash
 Rscript appendix_skt_kodiak_trawl/skt_full_run_fits.R data          # build the dataset only
 Rscript appendix_skt_kodiak_trawl/skt_full_run_fits.R               # all 23 fits (or e.g. 0,1,2)
 Rscript appendix_skt_kodiak_trawl/skt_full_run_fits.R post          # comparison, DHARMa, cache, figures
 Rscript appendix_skt_kodiak_trawl/skt_full_run_fits.R codend        # cod-end mesh sensitivity (top 2)
-SKT_RUN=wy2017_2021 Rscript appendix_skt_kodiak_trawl/skt_full_run_fits.R [nums|post]
+SKT_RUN=wy2018_2021 Rscript appendix_skt_kodiak_trawl/skt_full_run_fits.R [nums|post]
+Rscript appendix_skt_kodiak_trawl/skt_build_ce_highflow_cache.R     # working project only (needs fits)
 Rscript appendix_skt_kodiak_trawl/skt_comparison_figures.R          # side-by-side figures (after both posts)
 ```
 
-Outputs go to `full_record/`, `wy2017_2021_db/` (database runs) and `data/`, `fits/`, `cache/`,
+Outputs go to `full_record/`, `wy2018_2021_db/`, `wy2017_2021_db/` (database runs) and `data/`, `fits/`, `cache/`,
 `figs/` (the combined-file WY2017–2021 run), each with `data/ fits/ cache/ figs/` inside.
 
 ## Data sources
@@ -96,7 +98,7 @@ Covariates are z-scored within each run, and WY2017–2021 spans a wider outflow
 comparable. Per SD of the full record, WY2017–2021 outflow is +0.65 [0.35, 1.00] vs +0.62 (about
 0.54 vs 0.52 log-catch per 1,000 m³ s⁻¹: the same response), while the Secchi effect stays about
 twice as strong in WY2017–2021 (−1.52 vs −0.80). `skt_comparison_figures.R` draws the butterfly
-on that common scale.
+(now WY2018–2021 vs the full record) on that common scale.
 
 Fitted models (`.rds`, ~450 MB) are kept in the working project
 (`tidal-parr-trawl-analysis/skt_analysis/`), not here. The comparison, coefficient and diagnostic

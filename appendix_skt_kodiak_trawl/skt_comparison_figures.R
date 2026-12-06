@@ -1,16 +1,20 @@
 # =============================================================================
 # skt_comparison_figures.R
 # -----------------------------------------------------------------------------
-# SKT (Spring Kodiak Trawl): WY2017-2021 (database counts) vs the full record
-# (WY2002-2023). Both fit sets already exist (skt_full_record_appendix.Rmd,
-# SKT_RUN = wy2017_2021 / full); this script only draws figures, from the two
-# small figure caches, the model datasets and the LOO comparison tables. No fit
-# is loaded.
+# SKT (Spring Kodiak Trawl): WY2018-2021 (the TPS years, database counts) vs the full
+# record (WY2002-2023). Both fit sets already exist (skt_full_record_appendix.Rmd,
+# SKT_RUN = wy2018_2021 / full); this script only draws figures, from the small figure
+# caches, the model datasets and the LOO comparison tables. No fit is loaded.
+# (The WY2017-2021 comparison, SKT_CMP_WY=wy2017_2021, was retired 2026-12-05.)
 #
-#   1. butterfly coefficient forest, WY2017-2021 above each axis / full record below
+#   1. butterfly coefficient forest, WY2018-2021 above each axis / full record below
 #      (template: combined_TPS_EDSM_butterfly_forest_alt4_kfold_countfix)
 #   2. ensemble conditional effects, one column per record, original units, with a
-#      rug of observed tows (template: combined_TPS_EDSM_conditional_effects_origscale_kfold_countfix)
+#      rug of observed tows (template: combined_TPS_EDSM_conditional_effects_origscale_kfold_wy1821).
+#      2026-12-05: non-outflow panels conditioned at each record's OWN 90th-percentile 30-day
+#      outflow (cache: skt_build_ce_highflow_cache.R); curves solid over the covariate range seen
+#      in tows near the conditioning outflow, dashed + faint outside; rug black for those tows,
+#      grey otherwise; round non-negative x breaks; arrow + value for bars past the y-limit.
 #   3. model comparison (ELPD forest + stacking weight + covariate grid), one per record
 #      and model set (template: model_comparison_edsm_kfold_lines_countfix)
 #   4. Secchi-depth (water clarity) conditional effect, the two records side by side,
@@ -21,16 +25,17 @@
 # builder from model_comparison_forest), so the SKT figures stay identical in style.
 #
 # Coefficient scale (figure 1). Each record z-scores its covariates against its OWN
-# mean and SD, and the SDs differ (30-d outflow SD 1,747 m3/s in WY2017-2021 vs 1,202
-# in the full record), so raw z-score coefficients are not comparable across records.
-# With RESCALE_TO_FULL = TRUE the WY2017-2021 draws are re-expressed per SD of the full
+# mean and SD, and the SDs differ between records, so raw z-score coefficients are not
+# comparable across records. With RESCALE_TO_FULL = TRUE the WY2018-2021 draws are re-expressed per SD of the full
 # record: beta * sd_full / sd_wy (product over both terms for an interaction). Terms
 # that appear in an interaction are main effects at each record's own covariate means,
 # so those rows remain approximately, not exactly, comparable.
 #
 # Run from the project root:  Rscript skt_analysis/skt_comparison_figures.R
 # (in the submission repo:     Rscript appendix_skt_kodiak_trawl/skt_comparison_figures.R)
-# Outputs: <SKT folder>/comparison_figs/
+# Needs (once) skt_build_ce_highflow_cache.R, working project only (it loads the fits).
+# Outputs: <SKT folder>/comparison_figs/ (TIFF/EPS) + comparison_figs/png_previews/ (200-dpi
+# PNG copies the write-up knits from, skt_appendix_writeup_wy1821.Rmd)
 # =============================================================================
 
 suppressMessages({
@@ -43,25 +48,26 @@ IS_PNAS <- file.exists("05_figures/main_text_ensemble_figures.Rmd")
 NB_FIGS <- if (IS_PNAS) "05_figures/main_text_ensemble_figures.Rmd" else "Ensemble_figures_fast_kfold.Rmd"
 NB_CMP  <- if (IS_PNAS) "05_figures/model_comparison_forest.Rmd"     else "model_comparison_forest.Rmd"
 SKT_DIR <- if (IS_PNAS) "appendix_skt_kodiak_trawl"                  else "skt_analysis"
-# Which truncated run is compared with the full record. SKT_CMP_WY=wy2017_2021 (default) writes
-# comparison_figs/ exactly as before; SKT_CMP_WY=wy2018_2021 (the TPS years, added 2026-12-03)
-# writes comparison_figs_wy2018_2021/ with "wy1821" in the file names.
-CMP_WY  <- Sys.getenv("SKT_CMP_WY", "wy2017_2021")
-WY_CFG  <- switch(CMP_WY,
-  wy2017_2021 = list(dir = "wy2017_2021_db", tag = "skt_wy1721db", label = "WY2017-2021",
-                     out = "comparison_figs", stem = "skt_wy1721_vs_full", secchi = ""),
-  wy2018_2021 = list(dir = "wy2018_2021_db", tag = "skt_wy1821db", label = "WY2018-2021",
-                     out = "comparison_figs_wy2018_2021", stem = "skt_wy1821_vs_full", secchi = "_wy1821"),
-  stop("SKT_CMP_WY must be wy2017_2021 or wy2018_2021"))
+# The truncated run compared with the full record: WY2018-2021, the TPS years.
+WY_CFG  <- list(dir = "wy2018_2021_db", tag = "skt_wy1821db", label = "WY2018-2021",
+                out = "comparison_figs", stem = "skt_wy1821_vs_full", secchi = "_wy1821")
 OUT     <- file.path(SKT_DIR, WY_CFG$out)
-dir.create(OUT, showWarnings = FALSE, recursive = TRUE)
+PREVIEW <- file.path(OUT, "png_previews")
+dir.create(PREVIEW, showWarnings = FALSE, recursive = TRUE)
 
 RESCALE_TO_FULL <- TRUE
 CMS <- 0.0283168
 
-# Evaluate named chunks of an Rmd (function definitions only). `drop` removes matching lines.
-source_chunks <- function(rmd, labels, drop = NULL) {
-  ln <- readLines(rmd, warn = FALSE)
+# Evaluate named chunks of an Rmd (function definitions only). `drop` removes matching lines;
+# `subs` = list of c(old, new) exact substitutions applied in memory (each must match once).
+source_chunks <- function(rmd, labels, drop = NULL, subs = NULL) {
+  txt <- paste(readLines(rmd, warn = FALSE), collapse = "\n")
+  for (s in subs) {
+    n <- lengths(regmatches(txt, gregexpr(s[1], txt, fixed = TRUE)))
+    if (n != 1) stop(sprintf("%s: substitution matched %d times, expected 1:\n  %s", rmd, n, s[1]))
+    txt <- sub(s[1], s[2], txt, fixed = TRUE)
+  }
+  ln <- strsplit(txt, "\n", fixed = TRUE)[[1]]
   st <- grep("^```\\{r", ln); en <- grep("^```\\s*$", ln)
   lab <- sub("^```\\{r[ ,]*([^, }]+).*", "\\1", ln[st])
   for (l in labels) {
@@ -71,7 +77,17 @@ source_chunks <- function(rmd, labels, drop = NULL) {
     eval(parse(text = body), envir = globalenv())
   }
 }
-source_chunks(NB_FIGS, c("setup", "helpers", "ccep-cached", "butterfly-alt4-fn"))
+# As in the main-text WY2018-2021 CE figure (scripts/wy2018_2021/wy1821_notebook.R): x breaks at
+# round ORIGINAL-unit values, never negative; interaction legends at the top right.
+CE_SUBS <- list(
+  c('          p <- p + scale_x_continuous(\n            labels = function(z_val) {',
+    paste0('          p <- p + scale_x_continuous(\n',
+           '            breaks = function(lims) { o <- pretty(lims * eff_stats$sd + eff_stats$mean, n = 4)\n',
+           '              o <- o[o >= 0]; (o - eff_stats$mean) / eff_stats$sd },\n',
+           '            labels = function(z_val) {')),
+  c('          legend.position      = c(0, 1.1),\n          legend.justification = c(0, 1),',
+    '          legend.position      = c(1, 1.1),\n          legend.justification = c(1, 1),'))
+source_chunks(NB_FIGS, c("setup", "helpers", "ccep-cached", "butterfly-alt4-fn"), subs = CE_SUBS)
 source_chunks(NB_CMP,  c("setup", "covariate-defs", "figure-builder"), drop = "dir.create\\(OUT_DIR")
 OUT_DIR <- OUT                                        # save_figure() writes here
 # TIFF (or EPS) only by default; options(tps.save_pdf_png = TRUE) adds .pdf + _preview.png
@@ -113,12 +129,14 @@ for (r in RUNS) for (v in names(z_src)) {
 sd_ratio <- vapply(z_src, function(col) sd(RUNS$full$data[[col]]) / sd(RUNS$wy$data[[col]]), 0)
 cat("SD ratio full /", RUNS$wy$label, ":\n"); print(round(sd_ratio, 3))
 
+# TIFF/EPS in OUT; a 200-dpi PNG copy in OUT/png_previews/ (the write-up knits from it: Word
+# cannot embed TIFF); PDF only with options(tps.save_pdf_png = TRUE)
 save_set <- function(p, stem, w_in, h_in, dpi = 600) {
   f <- file.path(OUT, stem)
   if (SAVE_PDF_PNG) ggsave(paste0(f, ".pdf"),  p, device = "pdf",  width = w_in, height = h_in)
   save_eps_or_tiff(p, f, width = w_in, height = h_in, dpi = dpi)
-  if (SAVE_PDF_PNG) ggsave(paste0(f, "_preview.png"), p, device = "png", dpi = 200, width = w_in, height = h_in,
-         bg = "white")
+  ggsave(file.path(PREVIEW, paste0(stem, "_preview.png")), p, device = "png", dpi = 200,
+         width = w_in, height = h_in, bg = "white")
   message("wrote ", f, " (", round(w_in * 25.4), " x ", round(h_in * 25.4), " mm)")
 }
 
@@ -155,7 +173,7 @@ skt_labels <- c(
   "b_distance_along_channel_z:out30_z" = "Distance downstream\nx Outflow",
   "b_distance_m_z"                     = "Distance off mainstem",
   "b_distance_m_z:out30_z"             = "Distance off mainstem\nx Outflow",
-  "b_habitat2020Shoal"                 = "**Waterbody Type**\nShoal\n(ref: Distributary)",
+  "b_habitat2020Shoal"                 = "**Waterbody Type**\nOpen Shoal\n(ref: Distributary)",
   "b_salinity_z"                       = "Salinity",
   "b_temperature_z"                    = "Temperature")
 lab_bf <- sub("Distance ", "Distance\n", skt_labels, fixed = TRUE)
@@ -163,13 +181,13 @@ lab_bf <- center_md_lines(lab_bf, family = "Helvetica", size = 8.5)
 lab_bf <- gsub("\n", "  \n", lab_bf, fixed = TRUE)
 names(lab_bf) <- names(skt_labels)
 
-bf_cols <- c(TPS = "#009E73", EDSM = "#CC79A7")     # "TPS" slot = WY2017-2021, "EDSM" slot = full record
+bf_cols <- c(TPS = "#009E73", EDSM = "#CC79A7")     # "TPS" slot = WY2018-2021, "EDSM" slot = full record
 bf_labs <- c(TPS = RUNS$wy$label, EDSM = RUNS$full$label)
 
 all_b  <- unlist(lapply(c(bw_wy$draws, bw_full$draws), function(d) unlist(d)))
 xq     <- quantile(all_b, c(0.005, 0.995))
 x_lo   <- floor(xq[[1]]); x_hi <- ceiling(xq[[2]])
-# Labels sit in two staggered columns right of the slabs (WY2017-2021 first, then the full
+# Labels sit in two staggered columns right of the slabs (WY2018-2021 first, then the full
 # record), as the template staggers TPS / EDSM, so labels of adjacent axes never collide.
 # Column widths follow the number of labels the function will draw (same declutter rules).
 n_labels <- function(bw, declutter = 0.95, min_weight = 0.01) {
@@ -219,26 +237,146 @@ save_set(bf, paste0(WY_CFG$stem, "_butterfly_forest_alt4"), 88 / 25.4,
 
 # =============================================================================
 # 2. Conditional effects, one column per record (original units, rug = observed tows)
+#
+# 2026-12-05 (as the main-text WY2018-2021 TPS/EDSM figure, but each record conditioned on its
+# OWN outflow: the question is whether the WY2018-2021 inference holds over the longer record):
+#  - non-outflow main effects (Secchi, water-body type, salinity) at the record's 90th-percentile
+#    30-day outflow (skt_build_ce_highflow_cache.R); other continuous covariates at record means;
+#    the outflow panel and the distance x outflow panels (10/50/90th-percentile levels) unchanged;
+#  - solid line + ribbon over the covariate range seen in tows NEAR the conditioning outflow
+#    (90th-percentile level: out30 >= CE_HIGH_FRAC x that value; 10th/50th: within +-CE_BAND),
+#    dashed + faint ribbon outside it;
+#  - rug: those near-high-flow tows black, the rest light grey (outflow panel: plain rug);
+#  - y-limits unchanged (CE_SHARED_Y_LIMITS); a water-body bar past the top is truncated with an
+#    arrow and its upper bound printed;
+#  - "Shoal" -> "Open Shoal" (Terminal Channel would be dropped: no SKT station is one).
 # =============================================================================
-to_brms_ce <- function(ce) {
+CE_HIGH_FRAC  <- 0.75    # high level: tows with out30 >= 0.75 x the 90th-percentile outflow
+CE_BAND       <- 0.25    # 10th/50th levels: tows within +-25%
+CE_WIDTH_IN   <- 6.5     # 165.1 mm, as the main-text TPS/EDSM figure
+CE_ROW_IN     <- 7.4 / 5 # 188.0 mm for 5 rows (main set); the salinity set adds one row (225 mm cap)
+level_fix     <- c("Shoal" = "Open Shoal", "Terminal" = "Terminal Channel")
+
+for (k in names(RUNS)) {
+  hf <- read_rds_icloud(file.path(SKT_DIR, RUNS[[k]]$dir, "cache",
+                                  paste0(RUNS[[k]]$tag, "_ce_highflow_cache.rds")))
+  q90 <- unname(quantile(RUNS[[k]]$data$OUT_Moving_Mean_30d, hf$cond_prob)) * CMS
+  stopifnot(hf$cond_prob == 0.9, abs(hf$cond_cms - q90) < 1e-6,
+            identical(hf$weights, RUNS[[k]]$cache$weights))
+  RUNS[[k]]$ce_hf <- hf$ce
+  RUNS[[k]]$q_cms <- unname(quantile(RUNS[[k]]$data$OUT_Moving_Mean_30d, c(0.1, 0.5, 0.9))) * CMS
+}
+
+# tows "at" an outflow level (cms): >= CE_HIGH_FRAC x the top level, else within +-CE_BAND
+near_level <- function(d, cms, top) {
+  q <- d$OUT_Moving_Mean_30d * CMS
+  if (cms >= top - 1e-9) q >= CE_HIGH_FRAC * cms else abs(q - cms) <= CE_BAND * cms
+}
+
+# cache list -> brms-style CE list, with support flags (supp__) and a rug attribute
+to_brms_ce <- function(ce, run) {
+  dat <- run$data; qc <- run$q_cms; top <- max(qc)
+  hi_tows <- near_level(dat, top, top)
   out <- lapply(names(ce), function(eff) {
     d <- ce[[eff]]
     base <- data.frame(estimate__ = d$estimate, lower__ = d$lower, upper__ = d$upper)
     if (eff == "habitat2020") {
-      cbind(effect1__ = factor(as.character(d$habitat2020)), base)
-    } else if (grepl(":", eff, fixed = TRUE)) {
-      xv <- strsplit(eff, ":", fixed = TRUE)[[1]][1]
-      # factor, highest outflow first: brms' order in the TPS/EDSM figure (blue = high outflow)
-      cbind(effect1__ = d[[xv]],
-            effect2__ = factor(d$level, levels = sort(unique(d$level), decreasing = TRUE)), base)
-    } else {
-      cbind(effect1__ = d[[eff]], base)
+      lv <- as.character(d$habitat2020)
+      keep <- lv != "Terminal" | lv %in% as.character(dat$habitat2020)   # no SKT terminal stations
+      lv <- ifelse(lv %in% names(level_fix), level_fix[lv], lv)
+      return(cbind(effect1__ = factor(lv[keep], levels = unique(lv[keep])), base[keep, ]))
     }
+    xv <- strsplit(eff, ":", fixed = TRUE)[[1]][1]
+    x  <- dat[[xv]]
+    if (eff == "out30_z") {                                  # outflow panel: unchanged, plain rug
+      r <- cbind(effect1__ = d[[eff]], base)
+      attr(r, "rug") <- data.frame(x = x, hi = NA)
+      return(r)
+    }
+    if (grepl(":", eff, fixed = TRUE)) {
+      # factor, highest outflow first: brms' order in the TPS/EDSM figure (blue = high outflow)
+      lev <- sort(unique(d$level))
+      stopifnot(length(lev) == 3L)
+      lev_cms <- lev * sd(dat$OUT_Moving_Mean_30d) * CMS + mean(dat$OUT_Moving_Mean_30d) * CMS
+      stopifnot(max(abs(lev_cms - qc)) < 1e-6)
+      supp <- logical(nrow(d))
+      for (i in seq_along(lev)) {
+        rg  <- range(x[near_level(dat, qc[i], top)])
+        idx <- abs(d$level - lev[i]) < 1e-9
+        supp[idx] <- d[[xv]][idx] >= rg[1] & d[[xv]][idx] <= rg[2]
+      }
+      r <- cbind(effect1__ = d[[xv]],
+                 effect2__ = factor(d$level, levels = sort(unique(d$level), decreasing = TRUE)),
+                 base, supp__ = supp)
+    } else {
+      stopifnot(max(abs(d$out30_z - quantile(dat$out30_z, 0.9))) < 1e-9)   # conditioning applied
+      rg <- range(x[hi_tows])
+      r  <- cbind(effect1__ = d[[eff]], base, supp__ = d[[eff]] >= rg[1] & d[[eff]] <= rg[2])
+    }
+    attr(r, "rug") <- data.frame(x = x, hi = hi_tows)
+    r
   })
   list(ce = setNames(out, names(ce)),
        pred_names = c("out30_z", "secchi_z", "distance_along_channel_z", "distance_m_z",
                       "habitat2020", "temperature_z", "salinity_z"))
 }
+
+# plot_ce_effect override (as scripts/wy2018_2021/07_render_wy1821_figures.R): in-support solid,
+# out-of-support dashed/faint, rug from the attribute, categorical bars past the top -> arrow
+plot_ce_effect_orig <- plot_ce_effect
+plot_ce_effect <- function(effect_data, ...) {
+  rug <- attr(effect_data, "rug")
+  ylim_top <- list(...)$y_limits[2]
+  if (is.factor(effect_data$effect1__)) {
+    p <- plot_ce_effect_orig(effect_data, ...)
+    if (!is.null(ylim_top) && any(effect_data$upper__ > ylim_top)) {
+      over <- effect_data$upper__ > ylim_top
+      p$layers[[2]]$data <- effect_data[!over, , drop = FALSE]        # errorbars that fit
+      od <- effect_data[over, , drop = FALSE]
+      od$top <- ylim_top * 0.995
+      od$lab <- sprintf("%.1f", od$upper__)
+      p <- p +
+        ggplot2::geom_segment(data = od, ggplot2::aes(x = effect1__, xend = effect1__, y = lower__, yend = top),
+          inherit.aes = FALSE, linewidth = 0.5,
+          arrow = grid::arrow(length = grid::unit(1.6, "mm"), angle = 25, type = "closed")) +
+        ggplot2::geom_errorbar(data = od, ggplot2::aes(x = effect1__, ymin = lower__, ymax = lower__),
+          inherit.aes = FALSE, width = 0.2) +
+        ggplot2::geom_text(data = od, ggplot2::aes(x = effect1__, y = ylim_top * 0.93, label = lab),
+          inherit.aes = FALSE, nudge_x = 0.06, hjust = 0, size = 8 / ggplot2::.pt)
+    }
+    return(p)
+  }
+  if (!"supp__" %in% names(effect_data)) {
+    p <- plot_ce_effect_orig(effect_data, ...)
+  } else {
+    grp <- if ("effect2__" %in% names(effect_data)) as.character(effect_data$effect2__) else rep("1", nrow(effect_data))
+    out_draw <- logical(nrow(effect_data))
+    for (g in unique(grp)) {                     # out-of-support + its neighbouring point (no gap)
+      ii <- which(grp == g); ii <- ii[order(effect_data$effect1__[ii])]
+      o  <- !effect_data$supp__[ii]
+      out_draw[ii] <- o | c(FALSE, head(o, -1)) | c(tail(o, -1), FALSE)
+    }
+    in_df  <- effect_data; in_df[!in_df$supp__, c("estimate__", "lower__", "upper__")] <- NA
+    out_df <- effect_data; out_df[!out_draw,   c("estimate__", "lower__", "upper__")] <- NA
+    if ("effect2__" %in% names(out_df)) out_df$effect2_factor <- factor(out_df$effect2__)
+    attr(in_df, "rug") <- NULL
+    p <- suppressWarnings(plot_ce_effect_orig(in_df, ...)) +
+      ggplot2::geom_ribbon(data = out_df, ggplot2::aes(ymin = lower__, ymax = upper__),
+                           alpha = 0.07, colour = NA, na.rm = TRUE) +
+      ggplot2::geom_line(data = out_df, linewidth = 0.4, linetype = "22", na.rm = TRUE)
+    p$layers[[1]]$geom_params$na.rm <- TRUE; p$layers[[2]]$geom_params$na.rm <- TRUE
+  }
+  if (!is.null(rug)) {
+    rug_layer <- function(df, col, a) ggplot2::geom_rug(
+      data = df, ggplot2::aes(x = x), inherit.aes = FALSE, sides = "b", colour = col, alpha = a,
+      linewidth = 0.25, length = grid::unit(0.03, "npc"))
+    p <- if (all(is.na(rug$hi))) p + rug_layer(rug, "black", 0.3) else
+      p + rug_layer(rug[!rug$hi, , drop = FALSE], "grey60", 0.25) +
+          rug_layer(rug[rug$hi, , drop = FALSE], "black", 0.6)
+  }
+  p
+}
+
 z_stats_of <- function(d) list(
   out30_z                  = list(mean = mean(d$OUT_Moving_Mean_30d) * CMS, sd = sd(d$OUT_Moving_Mean_30d) * CMS, digits = -1),
   secchi_z                 = list(mean = mean(d$Secchi), sd = sd(d$Secchi), digits = 0),
@@ -259,16 +397,40 @@ ce_x_labels <- c(
   "b_distance_m_z"             = "Distance off mainstem (m)",
   "b_habitat2020"              = "Water Body Type")
 
+# support report: tows near each conditioning level, and how much of each curve is dashed
+for (k in names(RUNS)) {
+  r <- RUNS[[k]]; top <- max(r$q_cms)
+  for (i in 1:3) {
+    n <- near_level(r$data, r$q_cms[i], top)
+    cat(sprintf("%s level %s cms (%s): %d tows near it, %d with catch, %d fish <75 mm, WY %s\n",
+                r$label, format(round(r$q_cms[i]), big.mark = ","),
+                if (i == 3) sprintf(">= %s", format(round(CE_HIGH_FRAC * top), big.mark = ",")) else "+-25%",
+                sum(n), sum(r$data$n_l_75[n] > 0), sum(r$data$n_l_75[n]),
+                paste(sort(unique(r$data$water_year[n & r$data$n_l_75 > 0])), collapse = ",")))
+  }
+}
+
 for (set in c("main", "appendix")) {
-  ce_wy   <- to_brms_ce(RUNS$wy$cache$ce[[set]])
-  ce_full <- to_brms_ce(RUNS$full$cache$ce[[set]])
+  ce_wy   <- to_brms_ce(RUNS$wy$ce_hf[[set]],   RUNS$wy)
+  ce_full <- to_brms_ce(RUNS$full$ce_hf[[set]], RUNS$full)
   spec <- if (set == "main") ce_spec else bind_rows(ce_spec, tribble(
     ~row, ~survey, ~covariate, 6L, "tps", "b_salinity_z", 6L, "edsm", "b_salinity_z"))
+  for (k in c("wy", "full")) {
+    cl <- if (k == "wy") ce_wy$ce else ce_full$ce
+    for (eff in intersect(c("secchi_z", "distance_along_channel_z:out30_z", "distance_m_z:out30_z",
+                            if (set == "appendix") "salinity_z"), names(cl))) {
+      d <- cl[[eff]]
+      by <- if ("effect2__" %in% names(d)) d$effect2__ else rep("main", nrow(d))
+      fr <- tapply(!d$supp__, by, mean)
+      cat(sprintf("[%s] %s %s: dashed share of grid %s\n", set, RUNS[[k]]$label, eff,
+                  paste(sprintf("%.0f%%", 100 * fr), collapse = " / ")))
+    }
+  }
   zs_wy <- z_stats_of(RUNS$wy$data); zs_full <- z_stats_of(RUNS$full$data)
   xl <- ce_x_labels
   if (set == "appendix") {
-    zs_wy$salinity_z   <- list(mean = mean(RUNS$wy$data$Salinity),   sd = sd(RUNS$wy$data$Salinity),   digits = 1)
-    zs_full$salinity_z <- list(mean = mean(RUNS$full$data$Salinity), sd = sd(RUNS$full$data$Salinity), digits = 1)
+    zs_wy$salinity_z   <- list(mean = mean(RUNS$wy$data$Salinity),   sd = sd(RUNS$wy$data$Salinity),   digits = 0)
+    zs_full$salinity_z <- list(mean = mean(RUNS$full$data$Salinity), sd = sd(RUNS$full$data$Salinity), digits = 0)
     xl <- c(xl, "b_salinity_z" = "Salinity (PSU)")
   }
   ce_fig <- combined_cond_effects_plot_cached(
@@ -283,11 +445,12 @@ for (set in c("main", "appendix")) {
     tps_title = paste("SKT", RUNS$wy$label), edsm_title = paste("SKT", RUNS$full$label),
     show_facet_subtitles = FALSE, legend_position = "right",
     tps_z_stats = zs_wy, edsm_z_stats = zs_full, facet_spec = spec,
-    tps_rug_data = RUNS$wy$data, edsm_rug_data = RUNS$full$data)
+    tps_rug_data = NULL, edsm_rug_data = NULL)      # rug drawn by the plot_ce_effect override
   n_rows <- length(unique(spec$row))
   save_set(ce_fig, paste0(if (set == "main") "" else "sal_", WY_CFG$stem, "_conditional_effects_origscale"),
-           6.5, 11 * n_rows / 7 + 0.6)
+           CE_WIDTH_IN, min(CE_ROW_IN * n_rows, 225 / 25.4))   # PNAS max height 22.5 cm
 }
+plot_ce_effect <- plot_ce_effect_orig
 
 # =============================================================================
 # 3. Model comparison, one figure per record and model set (template: *_lines style)
@@ -316,7 +479,7 @@ for (k in names(RUNS)) for (set in c("main", "appendix")) {
   stem <- sprintf("%smodel_comparison_%s_loo_lines", if (set == "appendix") "sal_" else "", RUNS[[k]]$tag)
   save_figure(fig, paste0(stem, ".png"), n_rows = nrow(g$df), n_cov = length(g$cov_cols))
   # PNG preview at the same size as save_figure() (the supplement .docx cannot embed TIFF)
-  if (SAVE_PDF_PNG) ggsave(file.path(OUT, paste0(stem, "_preview.png")), fig, device = "png", dpi = 200, bg = "white",
+  ggsave(file.path(PREVIEW, paste0(stem, "_preview.png")), fig, device = "png", dpi = 200, bg = "white",
          width  = PANEL_FOREST_IN + PANEL_WEIGHT_IN + PANEL_CELL_IN * length(g$cov_cols) + PANEL_DECOR_IN,
          height = 1.9 + 0.30 * nrow(g$df))
 }
