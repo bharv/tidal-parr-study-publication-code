@@ -7,7 +7,7 @@ output:
 
 > **Pipeline step 05 — CPUE bubble map (WY2018-2021).**
 >
-> **Inputs.** `data/tow_12_6_tps_wq_nona.csv`, `data/tow_12_6_edsm_wq_nona_v7.4.csv`,
+> **Inputs.** `data/All_Surveys_Combined_v7.4.csv` (all TPS + EDSM tows, Dec-Jun WY2018-2021),
 > `appendix_skt_kodiak_trawl/wy2018_2021_db/data/skt_wy1821db_tow_model_data.csv` (built by the SKT
 > appendix, `SKT_RUN=wy2018_2021`), `data/spatial/delta_hydro_tiger.rds`.
 > **Outputs.** `output_figs/cpue_bubble_map_EC_wy1821.eps`, `output_figs/png_previews/cpue_bubble_map_EC_wy1821.png`.
@@ -39,9 +39,8 @@ Outputs: `output_figs/cpue_bubble_map_EC_wy1821.eps` (vector, Helvetica, WinAnsi
 
 ## Figure caption (draft)
 
-In short: fish < 75 mm fork length per 10,000 m³; only the
-tows in each survey's final catch models are shown (TPS water-quality models 818 tows; EDSM
-3,637; SKT 334 at 16 stations).
+In short: fish < 75 mm fork length per 10,000 m³; ALL tows sampled 1 Dec-30 Jun of
+WY2018-2021 are shown (2026-12-05; was only the tows in each survey's final catch models).
 
 ## Data notes
 
@@ -49,11 +48,11 @@ tows in each survey's final catch models are shown (TPS water-quality models 818
   every catch model. No WY2018-2021 tow exceeds 33 (max: TPS 32.6, EDSM 15.7, SKT 16.5), so
   the original figure's four classes are used and the "> 33" class is dropped;
   `stopifnot(!anyNA(pos$cls))` stops the run if a tow ever exceeds 33.
-* **Sources:** TPS `data/tow_12_6_tps_wq_nona.csv` (the 818 tows of the final water-quality
-  models; the 20 tows without water-quality data are not shown); EDSM
-  `data/tow_12_6_edsm_wq_nona_v7.4.csv` filtered to WY2018-2021 (corrected fish counts; same
-  3,637 tows as the WY2018-2021 EDSM fits); SKT
-  `appendix_skt_kodiak_trawl/wy2018_2021_db/data/skt_wy1821db_tow_model_data.csv` (database counts).
+* **Sources (2026-12-05: all tows, not the model datasets):** TPS and EDSM (Kodiak) =
+  every 1 Dec-30 Jun tow of WY2018-2021 in `data/All_Surveys_Combined_v7.4.csv` (corrected
+  fish counts), including tows the models drop for missing covariates; SKT =
+  `appendix_skt_kodiak_trawl/wy2018_2021_db/data/skt_wy1821db_tow_model_data.csv`, which holds every database tow at
+  the 16 stations (none dropped in WY2018-2021; checked in pub_table_catch_models_wy1821.Rmd).
   Coordinates are each tow's `Station_Longitude` / `Station_Latitude`.
 * **Accessibility:** water-year colours are from the Okabe-Ito colour-blind-safe set, and each
   year also has its own symbol shape, so year never depends on colour alone. Every bubble has a
@@ -105,6 +104,16 @@ preview_png  <- "output_figs/png_previews/cpue_bubble_map_EC_wy1821.png"
 ## Data
 
 ```{r data}
+# ALL tows (2026-12-05): TPS + EDSM from the compiled survey file (Dec-Jun of each water year),
+# not the model datasets, which drop tows with missing covariates. SKT: the database tows.
+tows_compiled <- read_csv("data/All_Surveys_Combined_v7.4.csv", show_col_types = FALSE,
+                          guess_max = 1e5) %>%
+  filter(Survey %in% c("TPS", "EDSM"), Water_Year %in% years, Month %in% c(12, 1:6)) %>%
+  transmute(survey = Survey, water_year = as.integer(Water_Year),
+            lon = Station_Longitude, lat = Station_Latitude,
+            n = replace_na(n_l_75, 0), Volume, cpue = 1e4 * n / Volume)
+stopifnot(sum(tows_compiled$survey == "TPS") == 880, sum(tows_compiled$survey == "EDSM") == 3682)
+
 rd <- function(path, survey) read_csv(path, show_col_types = FALSE,
                                        name_repair = "unique_quiet") %>%
   transmute(survey, water_year = as.integer(water_year),
@@ -112,8 +121,7 @@ rd <- function(path, survey) read_csv(path, show_col_types = FALSE,
             n = n_l_75, Volume, cpue = 1e4 * n_l_75 / Volume)
 
 tows <- bind_rows(
-  rd("data/tow_12_6_tps_wq_nona.csv",                                     "TPS"),
-  rd("data/tow_12_6_edsm_wq_nona_v7.4.csv",                               "EDSM"),
+  tows_compiled,
   rd("appendix_skt_kodiak_trawl/wy2018_2021_db/data/skt_wy1821db_tow_model_data.csv", "SKT")) %>%
   filter(water_year %in% years) %>%
   mutate(survey = factor(survey, c("TPS", "EDSM", "SKT")))
