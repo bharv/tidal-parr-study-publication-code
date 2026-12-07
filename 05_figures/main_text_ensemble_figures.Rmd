@@ -426,14 +426,24 @@ plot_ce_effect_fl <- function(effect_data, effect_name,
   eff_stats <- if (!is.null(z_stats)) z_stats[[effect_name]] else NULL
   if (!is.null(eff_stats) && !is.factor(effect_data$effect1__)) {
     p <- p + scale_x_continuous(
+      # round original-unit breaks, never negative (2026-12-06, as the catch CE figures)
+      # 3-4 round breaks (2026-12-06: fewer, so the tick labels fit horizontally)
+      breaks = function(lims) {
+        r <- lims * eff_stats$sd + eff_stats$mean
+        for (n in 2:8) {                       # fewest round breaks giving >= 3 inside the panel
+          o <- pretty(r, n = n); o <- o[o >= max(0, r[1]) & o <= r[2]]
+          if (length(o) >= 3) break
+        }
+        if (length(o) > 4) o <- o[seq(1, length(o), by = 2)]
+        (o - eff_stats$mean) / eff_stats$sd },
       labels = function(z_val) {
         orig <- z_val * eff_stats$sd + eff_stats$mean
         format(round(orig, eff_stats$digits), big.mark = ",", nsmall = max(0L, eff_stats$digits))
       }
     )
   }
-  # Angle x-tick labels so long factor levels (e.g. Edge Type) don't overlap.
-  p <- p + theme(axis.text.x = element_text(angle = 35, hjust = 1))
+  # Angle x-tick labels only for factor levels (Edge Type); continuous panels stay horizontal.
+  if (is.factor(effect_data$effect1__)) p <- p + theme(axis.text.x = element_text(angle = 20, hjust = 1))   # as the catch CE figure
   if (!is.null(y_limits)) p <- p + coord_cartesian(ylim = y_limits)
   p
 }
@@ -972,8 +982,9 @@ plot_fl_ensemble_ce_cached <- function(
     }
   }
 
-  wrap_plots(plot_list, ncol = ncol, nrow = nrow) +
-    plot_annotation(title = main_title)
+  out <- wrap_plots(plot_list, ncol = ncol, nrow = nrow)
+  if (!is.null(main_title)) out <- out + plot_annotation(title = main_title)
+  out
 }
 
 ```
@@ -1488,7 +1499,7 @@ fl_z_stats_origscale <- list(
   }),
   # Water depth back-transformed to meters (1 ft = 0.3048 m): scale the recovered mean/sd.
   start_depth_z            = local({
-    s <- fl_recover_zstats(fl_origscale_data, "Start_Depth", "start_depth_z", 1)
+    s <- fl_recover_zstats(fl_origscale_data, "Start_Depth", "start_depth_z", 0)   # round breaks -> whole m
     s$mean <- s$mean * 0.3048
     s$sd   <- s$sd   * 0.3048
     s
@@ -1509,8 +1520,14 @@ cond_plot_inputs_fl_origscale <- modifyList(cond_plot_inputs_fl, list(
     "b_water_year_day_z"         = "Water year day",
     "Edge_Type"                  = "Edge Type"
   ),
-  main_title  = "TPS fork length: model-averaged conditional effects (K-fold ensemble, original-scale x)",
-  output_file = "output_figs/TPS_FL_ensemble_conditional_effects_origscale_kfold"
+  # E&C (2026-12-06): no figure title; one column (84 mm), <= 234 mm tall, Helvetica >= 8 pt,
+  # 600 dpi (alpha ribbons -> TIFF); one shared y-axis title (drawn in fig-fl-ce-origscale)
+  main_title    = NULL,
+  y_axis_label  = "Predicted fork length (mm)",
+  output_file   = "output_figs/TPS_FL_ensemble_conditional_effects_origscale_kfold",
+  output_width  = 84 / 25.4,
+  output_height = 200 / 25.4,
+  output_dpi    = 600
 ))
 
 ```
@@ -1535,10 +1552,10 @@ fl_forest_inputs <- list(
     "b_distance_along_channel_z"    = "Distance downstream",
     "b_distance_m_z"                = "Distance off mainstem",
     "b_water_year_day_z"            = "Water year day",
-    "b_Edge_TypeEarthenLevee"       = "**Edge Type**\nEarthen levee [46]\n(ref: Cutbank [9])",
-    "b_Edge_TypeEmergentVegitation" = "Emergent vegetation [5]",
-    "b_Edge_TypeNaturalEdge"        = "Natural edge [12]",
-    "b_Edge_TypeOpenShoal"          = "Shoal [62]"
+    "b_Edge_TypeEarthenLevee"       = "**Edge Type**\nEarthen Levee [46]\n(ref: Cut Bank [9])",
+    "b_Edge_TypeEmergentVegitation" = "Emergent Vegetation [5]",
+    "b_Edge_TypeNaturalEdge"        = "Natural Edge [12]",
+    "b_Edge_TypeOpenShoal"          = "Open Shoal [62]"
   ),
   patterns_to_exclude = fl_patterns_to_exclude,
   declutter_threshold = 0.95,
@@ -1583,7 +1600,8 @@ fl_forest_alt90_inputs <- list(
   band_half             = 3.0,   # row up-extent; band_half + band_gap = axis spacing (3.4 = butterfly)
   band_gap              = 0.4,
   slab_scale            = 1.5,   # curve peak height (= butterfly)
-  outer_pad_frac_top    = 0.8,   # <-- extra TOP room for the vertical 90-degree labels (raise if clipped)
+  outer_pad_frac_top    = 0.95,  # <-- extra TOP room for the vertical 90-degree labels (raise if clipped;
+                                 #     0.8 -> 0.95 with the labels lifted 2026-12-06)
   outer_pad_frac_bottom = 0.55,
 
   # ── median hash (black, like the butterfly; adjust length here) ──
@@ -1593,13 +1611,16 @@ fl_forest_alt90_inputs <- list(
   # ── annotations (90-degree, marching right) ──
   annot_angle           = 90,
   annot_size            = 2.85,  # ~8.1 pt
-  annot_x_gap           = 1.9,   # <-- INTERLINE SPACING within a stack, in x DATA units (mm here).
+  annot_x_gap           = 2.4,   # <-- INTERLINE SPACING within a stack, in x DATA units (mm here).
+                                 #     2026-12-06: 1.9 -> 2.4 (labels touched), anchor 11 -> 9 so the
+                                 #     right end of the longest stack (5 labels) stays where it was.
                                  #     Vertical 90-degree glyphs are ~2.8 mm wide, and this mm scale is
                                  #     ~1.6 mm/unit, so ~1.8 keeps stacked labels from overlapping;
                                  #     lower it to tighten toward the butterfly look.
-  annot_x               = 11,    # <-- ANCHOR: absolute left x of every stack.  Push RIGHT (toward the
+  annot_x               = 9,     # <-- ANCHOR: absolute left x of every stack.  Push RIGHT (toward the
                                  #     x_limits[2] = 24 edge) as far as fits before the longest stack clips.
-  annot_y               = 0.35,
+  annot_y               = 0.8,   # 2026-12-06: 0.35 -> 0.8, clears the slab tails under the stacks
+                                 #   now that they start at x = 9
 
   # ── fonts ──
   base_family           = "Helvetica",
@@ -2200,6 +2221,10 @@ fl_forest_alt90
 if (SAVE_PDF_PNG) ggsave(paste0(ai$output_file, ".pdf"),  fl_forest_alt90, device = "pdf",
        width = ai$output_width, height = .h_alt90)
 save_eps_or_tiff(fl_forest_alt90, ai$output_file, width = ai$output_width, height = .h_alt90, dpi = ai$output_dpi)
+# 600-dpi PNG copy for the submission .docx (2026-12-06), as the other output_figs/ figures
+dir.create(file.path(dirname(ai$output_file), "png_previews"), showWarnings = FALSE)
+ggsave(file.path(dirname(ai$output_file), "png_previews", paste0(basename(ai$output_file), ".png")),
+       fl_forest_alt90, width = ai$output_width, height = .h_alt90, dpi = 600, bg = "white")
 if (SAVE_PDF_PNG) ggsave(paste0(ai$output_file, "_preview.png"), fl_forest_alt90, device = "png",
        dpi = 200, width = ai$output_width, height = .h_alt90)
 ```
@@ -2214,8 +2239,13 @@ fl_x_labels <- cond_plot_inputs_fl_origscale$param_labels
 names(fl_x_labels) <- sub("^b_", "", names(fl_x_labels))
 fl_pref <- sub("^b_", "", cond_plot_inputs_fl_origscale$preferred_param_order_cond)
 
+# Edge-type level names as in the catch figures ("Emergent Vegitation" is the data spelling)
+fl_ce_list <- lapply(cond_fl$ce_list, function(d) {
+  if (is.factor(d$effect1__))
+    levels(d$effect1__)[levels(d$effect1__) == "Emergent Vegitation"] <- "Emergent Vegetation"
+  d })
 fl_ce_origscale <- plot_fl_ensemble_ce_cached(
-  ensemble_ce_list     = cond_fl$ce_list,
+  ensemble_ce_list     = fl_ce_list,
   preferred_order      = fl_pref,
   ncol                 = cond_plot_inputs_fl_origscale$ncol,
   main_title           = cond_plot_inputs_fl_origscale$main_title,
@@ -2232,8 +2262,33 @@ fl_ce_origscale <- plot_fl_ensemble_ce_cached(
   z_stats              = fl_z_stats_origscale,
   rug_data             = fl_origscale_data     # ticks = measured fish (as in the catch CE figures)
 )
+# E&C one column: Helvetica, tick labels 8 pt, axis titles 9 pt; per-panel y titles replaced
+# by one shared title at the left (a 9-pt title per ~30-mm panel would not fit)
+# y: three breaks on a multiple of 5 (5, 10, 15, ...); no minor grid lines
+fl_y_breaks3 <- function(l) {
+  for (st in c(5, 10, 15, 20, 25, 50)) {
+    b <- seq(ceiling(l[1] / st) * st, floor(l[2] / st) * st, by = st)
+    if (length(b) <= 3) return(b)
+  }
+  b
+}
+fl_ce_origscale <- fl_ce_origscale &
+  scale_y_continuous(breaks = fl_y_breaks3) &
+  theme(text = element_text(family = "Helvetica"),
+        axis.text = element_text(size = 8),
+        axis.title.x = element_text(size = 9), axis.title.y = element_blank(),
+        panel.grid.minor = element_blank(),
+        plot.margin = margin(2, 4, 2, 2))
+fl_ce_origscale <- wrap_elements(grid::textGrob(cond_plot_inputs_fl_origscale$y_axis_label, rot = 90,
+                     gp = grid::gpar(fontsize = 9, fontfamily = "Helvetica"))) +
+  fl_ce_origscale + plot_layout(widths = c(0.06, 0.94))
 fl_ce_origscale
 if (SAVE_PDF_PNG) ggsave(paste0(cond_plot_inputs_fl_origscale$output_file, ".pdf"),  fl_ce_origscale, device = "pdf",
        width = cond_plot_inputs_fl_origscale$output_width, height = cond_plot_inputs_fl_origscale$output_height)
 save_eps_or_tiff(fl_ce_origscale, cond_plot_inputs_fl_origscale$output_file, width = cond_plot_inputs_fl_origscale$output_width, height = cond_plot_inputs_fl_origscale$output_height, dpi = cond_plot_inputs_fl_origscale$output_dpi)
+# 600-dpi PNG copy for the submission .docx (2026-12-06)
+.ci <- cond_plot_inputs_fl_origscale
+dir.create(file.path(dirname(.ci$output_file), "png_previews"), showWarnings = FALSE)
+ggsave(file.path(dirname(.ci$output_file), "png_previews", paste0(basename(.ci$output_file), ".png")),
+       fl_ce_origscale, width = .ci$output_width, height = .ci$output_height, dpi = 600, bg = "white")
 ```

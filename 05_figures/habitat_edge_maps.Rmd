@@ -283,6 +283,9 @@ if (SAVE_PDF_PNG) ggsave("output_figs/TPS_edge_type_map.pdf",  p_edge, width = W
 save_eps_or_tiff(p_edge, "output_figs/TPS_edge_type_map", width = W_EDGE, height = H_EDGE, dpi = 600)
 if (SAVE_PDF_PNG) ggsave("output_figs/TPS_edge_type_map_preview.png", p_edge,
        width = W_EDGE, height = H_EDGE, dpi = 320)
+dir.create("output_figs/png_previews", showWarnings = FALSE)
+ggsave("output_figs/png_previews/TPS_edge_type_map.png", p_edge,   # 600-dpi copy for the submission .docx
+       width = W_EDGE, height = H_EDGE, dpi = 600, bg = "white")
 
 cat(sprintf("edge figure: %.1f x %.1f mm\n", W_EDGE * 25.4, H_EDGE * 25.4))
 ```
@@ -396,12 +399,12 @@ p_wb <- wb_panel(tps_wb_sf, "TPS") / wb_panel(edsm_wb_sf, "EDSM") /
 print(p_wb)
 
 # 2026-12-05: reviewed WY2018-2021 version (equal marker sizes), ported to output_figs/ with a
-# 200-dpi PNG preview in output_figs/png_previews/.
+# PNG copy in output_figs/png_previews/ (600 dpi since 2026-12-06, for the submission .docx).
 if (SAVE_PDF_PNG) ggsave("output_figs/TPS_EDSM_waterbody_map_wy1821.pdf",  p_wb, width = W_WB, height = H_WB)
 save_eps_or_tiff(p_wb, "output_figs/TPS_EDSM_waterbody_map_wy1821", width = W_WB, height = H_WB, dpi = 600)
 dir.create("output_figs/png_previews", showWarnings = FALSE)
 ggsave("output_figs/png_previews/TPS_EDSM_waterbody_map_wy1821.png", p_wb,
-       width = W_WB, height = H_WB, dpi = 200, bg = "white")
+       width = W_WB, height = H_WB, dpi = 600, bg = "white")
 
 cat(sprintf("water body figure: %.1f x %.1f mm\n", W_WB * 25.4, H_WB * 25.4))
 cat(sprintf("clearance %.1f mm | lowest point %.4f | panel floor %.4f\n",

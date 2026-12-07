@@ -386,7 +386,7 @@ if (SAVE_PDF_PNG) {   # global PDF/PNG toggle (default off: TIFF only)
 fig_file <- save_eps_or_tiff(fig, out_stem, width = w_in, height = h_in, dpi = 600)
 # screen preview, always written (user 2026-12-05: it travels with the image)
 dir.create(dirname(preview_png), showWarnings = FALSE)
-ggsave(preview_png, fig, width = w_in, height = h_in, dpi = 200, bg = "white")
+ggsave(preview_png, fig, width = w_in, height = h_in, dpi = 1200, bg = "white")  # black-and-white line art: 1200 dpi (E&C line-art minimum), for the submission .docx
 cat(sprintf("Saved %s%s: %.0f x %.0f mm\n", fig_file,
             if (SAVE_PDF_PNG) " + .pdf" else "", fig_width_mm, fig_height_mm))
 ```

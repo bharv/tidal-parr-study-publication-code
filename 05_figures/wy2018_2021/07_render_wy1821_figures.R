@@ -36,7 +36,7 @@ save_preview <- function(p, name, w_in, h_in) {
   if (is.na(preview)) return(invisible())
   dir.create(preview, showWarnings = FALSE, recursive = TRUE)
   ggplot2::ggsave(file.path(preview, paste0(name, ".png")), p, width = w_in, height = h_in,
-                  dpi = 200, bg = "white")
+                  dpi = 600, bg = "white")   # 600-dpi copy for the submission .docx (2026-12-06)
 }
 
 if (what == "ce") {

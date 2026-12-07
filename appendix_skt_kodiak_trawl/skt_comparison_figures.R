@@ -135,7 +135,7 @@ save_set <- function(p, stem, w_in, h_in, dpi = 600) {
   f <- file.path(OUT, stem)
   if (SAVE_PDF_PNG) ggsave(paste0(f, ".pdf"),  p, device = "pdf",  width = w_in, height = h_in)
   save_eps_or_tiff(p, f, width = w_in, height = h_in, dpi = dpi)
-  ggsave(file.path(PREVIEW, paste0(stem, "_preview.png")), p, device = "png", dpi = 200,
+  ggsave(file.path(PREVIEW, paste0(stem, "_preview.png")), p, device = "png", dpi = 600,   # 600 dpi since 2026-12-06
          width = w_in, height = h_in, bg = "white")
   message("wrote ", f, " (", round(w_in * 25.4), " x ", round(h_in * 25.4), " mm)")
 }

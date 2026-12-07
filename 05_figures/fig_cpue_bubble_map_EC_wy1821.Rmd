@@ -35,7 +35,7 @@ Replaces the 174-mm WY2017-2021 version of this figure (retired 2026-12-05). Thi
 that makes this figure.
 
 Outputs: `output_figs/cpue_bubble_map_EC_wy1821.eps` (vector, Helvetica, WinAnsi) and
-`output_figs/png_previews/cpue_bubble_map_EC_wy1821.png` (200 dpi screen preview).
+`output_figs/png_previews/cpue_bubble_map_EC_wy1821.png` (600-dpi copy for the submission .docx).
 
 ## Figure caption (draft)
 
@@ -262,7 +262,7 @@ if (SAVE_PDF_PNG) {   # global PDF/PNG toggle (default off: TIFF only)
 fig_file <- save_eps_or_tiff(fig, out_stem, width = w_in, height = h_in, dpi = 600)
 # screen preview, always written (user 2026-12-05: it travels with the EPS)
 dir.create(dirname(preview_png), showWarnings = FALSE)
-ggsave(preview_png, fig, width = w_in, height = h_in, dpi = 200, bg = "white")
+ggsave(preview_png, fig, width = w_in, height = h_in, dpi = 600, bg = "white")  # 600-dpi copy for the submission .docx (2026-12-06)
 cat(sprintf("Saved %s%s: %.0f x %.1f mm\n", fig_file,
             if (SAVE_PDF_PNG) " + .pdf" else "", fig_width_mm, fig_height_mm))
 ```
