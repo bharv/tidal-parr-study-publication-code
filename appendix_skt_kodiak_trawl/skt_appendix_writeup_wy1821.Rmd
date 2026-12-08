@@ -119,67 +119,32 @@ pos_fr    <- sum(tows_fr$n_l_75 > 0)
 
 *Suggested wording; edit to taste.*
 
-As an independent check on the TPS and EDSM results, we fitted the same catch-model set to the
-CDFW Spring Kodiak Trawl (SKT), which samples 16 fixed stations inside the study region about
-monthly from December to May. Over the TPS sampling years (WY2018–2021; `r nrow(tows_wy)` tows,
-`r sum(tows_wy$n_l_75)` measured parr < 75 mm) the stacked ensemble estimated the same directions
-as the full SKT record (WY2002–2023; `r f1(nrow(tows_fr), 0)` tows,
-`r f1(sum(tows_fr$n_l_75), 0)` parr < 75 mm), with wider intervals: catch of parr < 75 mm
-increased with 30-day outflow (WY2018–2021 `r cwy_common("b_out30_z")`, P(> 0) = `r pgt(cf_wy, "b_out30_z")`;
-full record `r cfr("b_out30_z")`; coefficients per standard deviation of the full record, median
-[95% interval]) and decreased with Secchi depth (`r cwy_common("b_secchi_z")`; `r cfr("b_secchi_z")`)
-(Appendix S#).
+As an independent check on the TPS and EDSM results, we fitted the same catch-model set to the CDFW Spring Kodiak Trawl (SKT), which samples 16 fixed stations inside the study region about monthly from December to May. Over the TPS sampling years (WY2018–2021; `r nrow(tows_wy)` tows, `r sum(tows_wy$n_l_75)` measured parr < 75 mm) the stacked ensemble estimated the same directions as the full SKT record (WY2002–2023; `r f1(nrow(tows_fr), 0)` tows, `r f1(sum(tows_fr$n_l_75), 0)` parr < 75 mm), with wider intervals: catch of parr < 75 mm increased with 30-day outflow (WY2018–2021 `r cwy_common("b_out30_z")`, P(> 0) = `r pgt(cf_wy, "b_out30_z")`; full record `r cfr("b_out30_z")`; coefficients per standard deviation of the full record, median [95% interval]) and decreased with Secchi depth (`r cwy_common("b_secchi_z")`; `r cfr("b_secchi_z")`) (Appendix S#).
 
 # 1. Purpose
 
-The SKT is a long-running CDFW monitoring survey that uses a Kodiak trawl, the same gear as the
-EDSM, at 16 fixed stations that all lie inside the TPS study region. It is independent of both
-surveys analysed in the main text. This appendix asks one question: **do the SKT catch models
-fitted to the TPS sampling years alone (WY2018–2021) agree with the same models fitted to the full
-SKT record (WY2002–2023)?** Few parr < 75 mm were caught in WY2018–2021, so the short record is
-expected to be much less certain; the test is whether it points the same way and with broadly
-similar magnitude as the 22-year record, not whether it reaches the same precision.
+The SKT is a long-running CDFW monitoring survey that uses a Kodiak trawl, the same gear as the EDSM, at 16 fixed stations that all lie inside the TPS study region. It is independent of both surveys analysed in the main text. This appendix asks one question: **do the SKT catch models fitted to the TPS sampling years alone (WY2018–2021) agree with the same models fitted to the full SKT record (WY2002–2023)?** Few parr < 75 mm were caught in WY2018–2021, so the short record is expected to be much less certain; the test is whether it points the same way and with broadly similar magnitude as the 22-year record, not whether it reaches the same precision.
 
 | record | water years | tows | stations | Chinook catch | measured fish < 75 mm | tows with fish < 75 mm |
 |---|---|---|---|---|---|---|
 | TPS years | 2018–2021 | `r f1(nrow(tows_wy), 0)` | 16 | `r f1(sum(tows_wy$Chinook_Salmon_Catch), 0)` | `r f1(sum(tows_wy$n_l_75), 0)` | `r pos_wy` |
 | full record | 2002–2023 | `r f1(nrow(tows_fr), 0)` | 16 | `r f1(sum(tows_fr$Chinook_Salmon_Catch), 0)` | `r f1(sum(tows_fr$n_l_75), 0)` | `r f1(pos_fr, 0)` |
 
-The WY2018–2021 catch of parr < 75 mm is `r paste(sprintf("%d in WY%s", n75_by_wy, names(n75_by_wy)), collapse = ", ")`,
-so its estimates rest on `r pos_wy` positive tows, and `r n75_by_wy[["2019"]]` of the `r sum(tows_wy$n_l_75)` fish come from a single wet year (WY2019).
+The WY2018–2021 catch of parr < 75 mm is `r paste(sprintf("%d in WY%s", n75_by_wy, names(n75_by_wy)), collapse = ", ")`, so its estimates rest on `r pos_wy` positive tows, and `r n75_by_wy[["2019"]]` of the `r sum(tows_wy$n_l_75)` fish come from a single wet year (WY2019).
 
 # 2. Data
 
-**Source.** Every tow, catch and fork length comes from the CDFW SKT database (`SKT.accdb`,
-October 2024 release; tables `tblSample`, `tblCatch` and `tblFishInfo`). Chinook Salmon is
-organism code 9. Each `tblFishInfo` row is one measured fish; a fork length of 0 or missing means
-the fish was not measured.
+**Source.** Every tow, catch and fork length comes from the CDFW SKT database (`SKT.accdb`, October 2024 release; tables `tblSample`, `tblCatch` and `tblFishInfo`). Chinook Salmon is organism code 9. Each `tblFishInfo` row is one measured fish; a fork length of 0 or missing means the fish was not measured.
 
-**Stations and window.** The 16 fixed SKT stations inside the TPS study region (340, 405, 411,
-418, 501, 504, 508, 513, 519, 520, 602, 606, 609, 610, 801 and 804), December–June, the same
-seasonal window as the TPS and EDSM model datasets. SKT normally samples January–May; December
-surveys were run in WY2015–2020 and supplemental mid-month surveys in WY2003–2007.
+**Stations and window.** The 16 fixed SKT stations inside the TPS study region (340, 405, 411, 418, 501, 504, 508, 513, 519, 520, 602, 606, 609, 610, 801 and 804), December–June, the same seasonal window as the TPS and EDSM model datasets. SKT normally samples January–May; December surveys were run in WY2015–2020 and supplemental mid-month surveys in WY2003–2007.
 
-**Response.** As for EDSM and TPS, the response is the number of *measured* Chinook with fork
-length < 75 mm in the tow. Unmeasured fish are not assigned lengths.
+**Response.** As for EDSM and TPS, the response is the number of *measured* Chinook with fork length < 75 mm in the tow. Unmeasured fish are not assigned lengths.
 
-**Effort.** Tow volume = mouth area (7.62 m × 1.83 m) × flowmeter calibration factor (0.026873)
-× flowmeter counts, with 1,000,000 added on meter rollover (CDFW metadata). It enters the models
-as `offset(log(Volume))`.
+**Effort.** Tow volume = mouth area (7.62 m × 1.83 m) × flowmeter calibration factor (0.026873) × flowmeter counts, with 1,000,000 added on meter rollover (CDFW metadata). It enters the models as `offset(log(Volume))`.
 
-**Covariates.** The 30-day trailing mean of the Dayflow Net Delta Outflow Index (sample day
-included), Secchi depth and specific conductance (salinity, PSS-78) measured on each tow, and the
-station constants used for TPS and EDSM: distance downstream along the channel, distance off the
-main stem, and water-body type. SKT records no dissolved oxygen, so the TPS/EDSM models that
-include it cannot be fitted.
+**Covariates.** The 30-day trailing mean of the Dayflow Net Delta Outflow Index (sample day included), Secchi depth and specific conductance (salinity, PSS-78) measured on each tow, and the station constants used for TPS and EDSM: distance downstream along the channel, distance off the main stem, and water-body type. SKT records no dissolved oxygen, so the TPS/EDSM models that include it cannot be fitted.
 
-**Why the database rather than the compiled multi-survey table.** The compiled survey table used
-to build the TPS and EDSM datasets carries SKT tows for WY2017–2021, but its SKT length-derived
-columns counted each *distinct* fork length once per tow, so fish of the same length in one tow
-were dropped (catch totals were correct). Tow by tow on the `r nrow(chk)` WY2017–2021 tows in both
-sources, catch agrees on every tow, and rescaling the compiled count of fish < 75 mm by
-catch ÷ measured fish reproduces the database count exactly. Both records here are therefore
-built directly from the database.
+**Why the database rather than the compiled multi-survey table.** The compiled survey table used to build the TPS and EDSM datasets carries SKT tows for WY2017–2021, but its SKT length-derived columns counted each *distinct* fork length once per tow, so fish of the same length in one tow were dropped (catch totals were correct). Tow by tow on the `r nrow(chk)` WY2017–2021 tows in both sources, catch agrees on every tow, and rescaling the compiled count of fish < 75 mm by catch ÷ measured fish reproduces the database count exactly. Both records here are therefore built directly from the database.
 
 Table S1 summarizes the full record by water year; the TPS years are marked.
 
@@ -213,43 +178,19 @@ kable(s1 %>% mutate(across(c(CPUE, `CPUE < 75 mm`), ~ f1(.x, 2))),
 
 # 3. Models
 
-**Model set.** The SKT models use the EDSM catch-model specification, with the same model numbers
-so that equivalent models share a number:
+**Model set.** The SKT models use the EDSM catch-model specification, with the same model numbers so that equivalent models share a number:
 
 `n_l_75 ~ <fixed effects> + s(water-year day) + offset(log(Volume)) + (1 | StationCode)`,
 
-negative binomial (log link), with the EDSM priors (coefficients normal(0, 2.5); shape
-gamma(2, 0.1); intercept normal(−5.5, 2)), 4 chains of 3,000 iterations (2,000 warm-up),
-`adapt_delta` 0.99 and maximum tree depth 12. The same code fits both records. Covariates are
-z-scored within each record (the WY2018–2021 fits on the WY2018–2021 tows only). The main set is
-models 0–11, 14 and 17–21 (outflow, the two distances and their interactions with outflow,
-water-body type and Secchi depth). Models 22–26 (salinity, 22 and 24–26; temperature, 23) are
-reported briefly in Section 6. No water-year term is included, for the same reason as in TPS and
-EDSM: outflow varies mainly between years, so a year term would absorb the outflow signal.
+negative binomial (log link), with the EDSM priors (coefficients normal(0, 2.5); shape gamma(2, 0.1); intercept normal(−5.5, 2)), 4 chains of 3,000 iterations (2,000 warm-up), `adapt_delta` 0.99 and maximum tree depth 12. The same code fits both records. Covariates are z-scored within each record (the WY2018–2021 fits on the WY2018–2021 tows only). The main set is models 0–11, 14 and 17–21 (outflow, the two distances and their interactions with outflow, water-body type and Secchi depth). Models 22–26 (salinity, 22 and 24–26; temperature, 23) are reported briefly in Section 6. No water-year term is included, for the same reason as in TPS and EDSM: outflow varies mainly between years, so a year term would absorb the outflow signal.
 
-**Station random intercept.** SKT revisits 16 fixed stations about monthly, so repeat tows at a
-station are not independent, and a station random intercept is included. The station-level
-covariates (the two distances and water-body type) are constant within a station, so in SKT they
-are identified only by the contrast among 16 stations; with `r pos_wy` positive tows in
-WY2018–2021 they are barely identified at all in the short record. Outflow, Secchi depth and season
-vary within stations, and these are the effects SKT is well placed to estimate.
+**Station random intercept.** SKT revisits 16 fixed stations about monthly, so repeat tows at a station are not independent, and a station random intercept is included. The station-level covariates (the two distances and water-body type) are constant within a station, so in SKT they are identified only by the contrast among 16 stations; with `r pos_wy` positive tows in WY2018–2021 they are barely identified at all in the short record. Outflow, Secchi depth and season vary within stations, and these are the effects SKT is well placed to estimate.
 
-**Model comparison.** Leave-one-tow-out PSIS-LOO (with moment matching where Pareto k > 0.7), as
-for TPS. In SKT each station keeps about 20 other tows when one is left out, the approximation is
-well behaved, and predicting a new visit to a monitored station is the natural target for a
-fixed-station survey. Models are combined by stacking on the pointwise ELPD, and ensemble
-coefficients are the stacking-weighted mixture of posterior draws.
+**Model comparison.** Leave-one-tow-out PSIS-LOO (with moment matching where Pareto k > 0.7), as for TPS. In SKT each station keeps about 20 other tows when one is left out, the approximation is well behaved, and predicting a new visit to a monitored station is the natural target for a fixed-station survey. Models are combined by stacking on the pointwise ELPD, and ensemble coefficients are the stacking-weighted mixture of posterior draws.
 
 # 4. Results: do the two records agree?
 
-**Model comparison.** In WY2018–2021 the data separate the models only weakly: even the
-intercept-and-season-only model (0), the lowest-ranked, is only
-`r f1(-loo_wy$elpd_diff[loo_wy$num == 0], 1)` ELPD (SE `r f1(loo_wy$se_diff[loo_wy$num == 0], 1)`)
-behind the best, compared with
-`r f1(-loo_fr$elpd_diff[loo_fr$num == 0], 1)` in the full record (Table S2; Figs. S1, S2). The
-ranking nonetheless resembles the full record's: the stacking weight goes to models
-`r w_top(loo_wy)` in WY2018–2021 and `r w_top(loo_fr, 3)` in the full record (model number,
-weight), and every one of those models contains outflow, and all but model 1 contain Secchi depth.
+**Model comparison.** In WY2018–2021 the data separate the models only weakly: even the intercept-and-season-only model (0), the lowest-ranked, is only `r f1(-loo_wy$elpd_diff[loo_wy$num == 0], 1)` ELPD (SE `r f1(loo_wy$se_diff[loo_wy$num == 0], 1)`) behind the best, compared with `r f1(-loo_fr$elpd_diff[loo_fr$num == 0], 1)` in the full record (Table S2; Figs. S1, S2). The ranking nonetheless resembles the full record's: the stacking weight goes to models `r w_top(loo_wy)` in WY2018–2021 and `r w_top(loo_fr, 3)` in the full record (model number, weight), and every one of those models contains outflow, and all but model 1 contain Secchi depth.
 
 ```{r tab-s2}
 lab <- function(fx) {
@@ -276,43 +217,17 @@ kable(s2, align = "rlrrrr", caption = paste(
   "offset(log Volume) and a station random intercept; × includes both main effects."))
 ```
 
-**Ensemble effects: same directions, wider intervals.** Table S3 gives the stacked ensemble
-coefficients of both records, each per standard deviation of its own covariates, and Fig. S3 sets
-the posteriors side by side on one scale (WY2018–2021 coefficients re-expressed per SD of the
-full record). The three effects SKT is best placed to estimate agree in direction:
+**Ensemble effects: same directions, wider intervals.** Table S3 gives the stacked ensemble coefficients of both records, each per standard deviation of its own covariates, and Fig. S3 sets the posteriors side by side on one scale (WY2018–2021 coefficients re-expressed per SD of the full record). The three effects SKT is best placed to estimate agree in direction:
 
-* **30-day outflow:** positive in both records. On the common scale, WY2018–2021
-  `r cwy_common("b_out30_z")` vs full record `r cfr("b_out30_z")`; the WY2018–2021 median lies
-  inside the full-record interval and the full-record median inside the WY2018–2021 interval,
-  but the WY2018–2021 interval is about `r f1(wratio("b_out30_z"), 0)` times as wide and its lower
-  bound just crosses zero (P(> 0) = `r pgt(cf_wy, "b_out30_z")`).
-* **Secchi depth:** negative in both, with 95% intervals excluding zero in both
-  (`r cwy_common("b_secchi_z")` vs `r cfr("b_secchi_z")`). The WY2018–2021 estimate is steeper:
-  its posterior lies below the full-record posterior, with the two 95% intervals overlapping only
-  slightly. Most of the WY2018–2021 fish were caught in the wet, turbid winter of WY2019 (median
-  Secchi depth `r median(tows_wy$Secchi[tows_wy$n_l_75 > 0 & tows_wy$water_year == 2019])` cm on
-  those tows, vs `r median(tows_wy$Secchi)` cm over all WY2018–2021 tows), so with so few catch
-  events the clarity effect is easily overstated.
-* **Distance downstream:** negative in both (`r cwy_common("b_distance_along_channel_z")` vs
-  `r cfr("b_distance_along_channel_z")`; WY2018–2021 P(> 0) = `r pgt(cf_wy, "b_distance_along_channel_z")`).
+* **30-day outflow:** positive in both records. On the common scale, WY2018–2021 `r cwy_common("b_out30_z")` vs full record `r cfr("b_out30_z")`; the WY2018–2021 median lies inside the full-record interval and the full-record median inside the WY2018–2021 interval, but the WY2018–2021 interval is about `r f1(wratio("b_out30_z"), 0)` times as wide and its lower bound just crosses zero (P(> 0) = `r pgt(cf_wy, "b_out30_z")`).
+* **Secchi depth:** negative in both, with 95% intervals excluding zero in both (`r cwy_common("b_secchi_z")` vs `r cfr("b_secchi_z")`). The WY2018–2021 estimate is steeper: its posterior lies below the full-record posterior, with the two 95% intervals overlapping only slightly. Most of the WY2018–2021 fish were caught in the wet, turbid winter of WY2019 (median Secchi depth `r median(tows_wy$Secchi[tows_wy$n_l_75 > 0 & tows_wy$water_year == 2019])` cm on those tows, vs `r median(tows_wy$Secchi)` cm over all WY2018–2021 tows), so with so few catch events the clarity effect is easily overstated.
+* **Distance downstream:** negative in both (`r cwy_common("b_distance_along_channel_z")` vs `r cfr("b_distance_along_channel_z")`; WY2018–2021 P(> 0) = `r pgt(cf_wy, "b_distance_along_channel_z")`).
 
-The remaining station-level terms (distance off the main stem, its interaction with outflow and
-water-body type) carry little stacking weight in WY2018–2021 and their posteriors span zero widely;
-they neither confirm nor contradict the full record. Terms that also enter an interaction are main
-effects at each record's own covariate means, so their comparison is approximate.
+The remaining station-level terms (distance off the main stem, its interaction with outflow and water-body type) carry little stacking weight in WY2018–2021 and their posteriors span zero widely; they neither confirm nor contradict the full record. Terms that also enter an interaction are main effects at each record's own covariate means, so their comparison is approximate.
 
-Fig. S4 shows the same agreement on the response scale: expected catch rises with outflow and falls
-with Secchi depth and distance downstream in both records, with WY2018–2021 bands far wider (and cut
-off at the shared y-axis limits). The Secchi-depth and water-body-type panels are drawn at each
-record's own high (90th-percentile) outflow, where parr were present; no tow near that outflow had a
-Secchi depth above 104 cm in the full record, and only one (200 cm) did in WY2018–2021. Over WY2018–2021 the outflow range is also narrower
-(SD `r f1(1 / sd_ratio[["b_out30_z"]], 2)` times that of the full record), so the short record does
-not reach the high-outflow conditions where the full-record curve rises most steeply.
+Fig. S4 shows the same agreement on the response scale: expected catch rises with outflow and falls with Secchi depth and distance downstream in both records, with WY2018–2021 bands far wider (and cut off at the shared y-axis limits). The Secchi-depth and water-body-type panels are drawn at each record's own high (90th-percentile) outflow, where parr were present; no tow near that outflow had a Secchi depth above 104 cm in the full record, and only one (200 cm) did in WY2018–2021. Over WY2018–2021 the outflow range is also narrower (SD `r f1(1 / sd_ratio[["b_out30_z"]], 2)` times that of the full record), so the short record does not reach the high-outflow conditions where the full-record curve rises most steeply.
 
-**Conclusion.** The SKT data from the TPS years agree in direction with the 22-year SKT record for
-outflow, water clarity and distance downstream, with much less certainty, as expected from
-`r sum(tows_wy$n_l_75)` parr < 75 mm in `r pos_wy` positive tows. Nothing in the short record
-contradicts the full record.
+**Conclusion.** The SKT data from the TPS years agree in direction with the 22-year SKT record for outflow, water clarity and distance downstream, with much less certainty, as expected from `r sum(tows_wy$n_l_75)` parr < 75 mm in `r pos_wy` positive tows. Nothing in the short record contradicts the full record.
 
 ```{r tab-s3}
 pl <- c(b_out30_z = "30-day outflow", b_secchi_z = "Secchi depth",
@@ -356,36 +271,13 @@ figc("skt_wy1821_vs_full_conditional_effects_origscale")
 
 # 5. Diagnostics
 
-**Sampling.** Across the `r nrow(dg_wy)` WY2018–2021 fits and `r nrow(dg_fr)` full-record fits,
-maximum R-hat was `r f1(max(dg_wy$max_rhat, dg_fr$max_rhat), 3)`, minimum bulk ESS
-`r f1(min(dg_wy$min_ess_bulk, dg_fr$min_ess_bulk), 0)`, and
-`r sum(dg_wy$divergences) + sum(dg_fr$divergences)` divergent transitions occurred in total.
-After moment matching, `r sum(dg_wy$n_k_high_post_mm) + sum(dg_fr$n_k_high_post_mm)`
-observations (all fits combined) kept a Pareto k above 0.7.
+**Sampling.** Across the `r nrow(dg_wy)` WY2018–2021 fits and `r nrow(dg_fr)` full-record fits, maximum R-hat was `r f1(max(dg_wy$max_rhat, dg_fr$max_rhat), 3)`, minimum bulk ESS `r f1(min(dg_wy$min_ess_bulk, dg_fr$min_ess_bulk), 0)`, and `r sum(dg_wy$divergences) + sum(dg_fr$divergences)` divergent transitions occurred in total. After moment matching, `r sum(dg_wy$n_k_high_post_mm) + sum(dg_fr$n_k_high_post_mm)` observations (all fits combined) kept a Pareto k above 0.7.
 
-**Residuals.** DHARMa simulated-residual tests (uniformity, dispersion, outliers and zero
-inflation; 1,000 simulations) flagged `r sum(dh_wy == "FLAG", na.rm = TRUE)` of
-`r nrow(dh_wy) * 4` tests in WY2018–2021 and `r sum(dh_fr == "FLAG", na.rm = TRUE)` of
-`r nrow(dh_fr) * 4` in the full record. For the two most heavily weighted models, residuals showed
-no spatial autocorrelation among stations (Moran's I p ≥
-`r f1(min(c(ac_wy$moran_p, ac_fr$moran_p)), 2)`). Residuals ordered by survey date were not
-autocorrelated in WY2018–2021 (Durbin–Watson `r f1(ac_wy$dw_by_date[1], 2)` and
-`r f1(ac_wy$dw_by_date[2], 2)`, p ≥ `r f1(min(ac_wy$dw_p), 2)`) but were positively correlated in
-the full record (`r f1(ac_fr$dw_by_date[1], 2)` and `r f1(ac_fr$dw_by_date[2], 2)`, p < 0.001),
-which we interpret as between-year variation (year-class strength) not captured by the
-covariates. A water-year term would absorb this pattern but also the outflow effect (Section 3),
-so none is included.
+**Residuals.** DHARMa simulated-residual tests (uniformity, dispersion, outliers and zero inflation; 1,000 simulations) flagged `r sum(dh_wy == "FLAG", na.rm = TRUE)` of `r nrow(dh_wy) * 4` tests in WY2018–2021 and `r sum(dh_fr == "FLAG", na.rm = TRUE)` of `r nrow(dh_fr) * 4` in the full record. For the two most heavily weighted models, residuals showed no spatial autocorrelation among stations (Moran's I p ≥ `r f1(min(c(ac_wy$moran_p, ac_fr$moran_p)), 2)`). Residuals ordered by survey date were not autocorrelated in WY2018–2021 (Durbin–Watson `r f1(ac_wy$dw_by_date[1], 2)` and `r f1(ac_wy$dw_by_date[2], 2)`, p ≥ `r f1(min(ac_wy$dw_p), 2)`) but were positively correlated in the full record (`r f1(ac_fr$dw_by_date[1], 2)` and `r f1(ac_fr$dw_by_date[2], 2)`, p < 0.001), which we interpret as between-year variation (year-class strength) not captured by the covariates. A water-year term would absorb this pattern but also the outflow effect (Section 3), so none is included.
 
 # 6. Salinity and temperature models
 
-As in the main text, models with salinity (22, 24–26) or temperature (23) were fitted and are
-reported here but are not part of the main ensemble, because salinity and outflow are strongly
-confounded. Added to the comparison, the best salinity model ranked
-`r which(loo_wya$num %in% c(22, 24:26))[1]` of `r nrow(loo_wya)` in WY2018–2021
-(ΔELPD `r f1(loo_wya$elpd_diff[loo_wya$num %in% c(22, 24:26)][1], 1)`) and
-`r which(loo_fra$num %in% c(22, 24:26))[1]` of `r nrow(loo_fra)` in the full record
-(ΔELPD `r f1(loo_fra$elpd_diff[loo_fra$num %in% c(22, 24:26)][1], 1)`), and in neither record
-improved on the best outflow model (Figs. S5–S7).
+As in the main text, models with salinity (22, 24–26) or temperature (23) were fitted and are reported here but are not part of the main ensemble, because salinity and outflow are strongly confounded. Added to the comparison, the best salinity model ranked `r which(loo_wya$num %in% c(22, 24:26))[1]` of `r nrow(loo_wya)` in WY2018–2021 (ΔELPD `r f1(loo_wya$elpd_diff[loo_wya$num %in% c(22, 24:26)][1], 1)`) and `r which(loo_fra$num %in% c(22, 24:26))[1]` of `r nrow(loo_fra)` in the full record (ΔELPD `r f1(loo_fra$elpd_diff[loo_fra$num %in% c(22, 24:26)][1], 1)`), and in neither record improved on the best outflow model (Figs. S5–S7).
 
 ```{r fig-s5, fig.cap = "**Figure S5.** SKT model set with the salinity and temperature models (22–26) added, WY2018–2021, as in Fig. S1.", out.width = "85%"}
 figc("sal_model_comparison_skt_wy1821db_loo_lines")
@@ -401,10 +293,4 @@ figc("sal_skt_wy1821_vs_full_conditional_effects_origscale")
 
 # 7. Code and data availability
 
-All SKT code is in the `appendix_skt_kodiak_trawl/` folder of the submission repository:
-`skt_full_record_appendix.Rmd` builds the database datasets and fits each record
-(`SKT_RUN = full` or `wy2018_2021`), with the command-line runner `skt_full_run_fits.R`.
-`skt_comparison_figures.R` draws the figures that set the two records side by side (Figs. S1–S7,
-in `comparison_figs/`), reusing the plotting functions of the main-text figures; the
-conditional-effects panels at high outflow come from `skt_build_ce_highflow_cache.R`. The CDFW SKT database is available from the CDFW Spring
-Kodiak Trawl data page; Dayflow from the California Department of Water Resources.
+All SKT code is in the `appendix_skt_kodiak_trawl/` folder of the submission repository: `skt_full_record_appendix.Rmd` builds the database datasets and fits each record (`SKT_RUN = full` or `wy2018_2021`), with the command-line runner `skt_full_run_fits.R`. `skt_comparison_figures.R` draws the figures that set the two records side by side (Figs. S1–S7, in `comparison_figs/`), reusing the plotting functions of the main-text figures; the conditional-effects panels at high outflow come from `skt_build_ce_highflow_cache.R`. The CDFW SKT database is available from the CDFW Spring Kodiak Trawl data page; Dayflow from the California Department of Water Resources.
