@@ -1,23 +1,62 @@
-# =============================================================================
-# CODE-ONLY repository: data, model fits, caches, rendered notebooks and figures
-# are never committed. Ignore every file, then re-include only code / docs.
-# =============================================================================
-*
-!*/
-!.gitignore
-!*.R
-!*.Rmd
-!*.Rproj
-!README.md
-!ce_shared_outflow_checks_wy1821.md
-!LICENSE*
+# Code-only repository: scripts, notebooks and write-ups are pushed.
+# Data, model fits, caches, rendered output and figures (including the appendix
+# figures) stay on this computer.
 
-# never descend into data / output folders, even if they contain code-like files
+# ---- RStudio, R session and OS files ------------------------------------------
 .Rproj.user/
-data/
-fits*/
+.Rhistory
+.RData
+.Ruserdata
+*.history
+.DS_Store
+.claude/
+Rplots.pdf
+
+# ---- Folders kept local (any level) ---------------------------------------------
+# "data" has no trailing slash so it also covers the data link in the project root
+data
 cache/
+fits*/
 output_figs*/
 renv/library/
 *_files/
 
+# ---- Data and model files -------------------------------------------------------
+*.csv
+*.rds
+*.rda
+*.accdb
+*.xls
+*.xlsx
+*.xml
+*.txt
+*.zip
+*.qs
+*.parquet
+*.feather
+
+# ---- Spatial files --------------------------------------------------------------
+*.gpkg
+*.shp
+*.shx
+*.dbf
+*.prj
+*.cpg
+*.tif
+
+# ---- Rendered output and figures ------------------------------------------------
+*.html
+*.docx
+*.pdf
+*.png
+*.tiff
+*.jpg
+*.jpeg
+*.eps
+*.ppt
+
+# ---- Logs, run output and backups -----------------------------------------------
+*.log
+*.out
+*.bak
+*.orig
