@@ -1,0 +1,350 @@
+---
+title: "Supplementary Appendix: Enhanced Delta Smelt Monitoring (EDSM) Kodiak trawl, TPS years (WY2018–2021) and full record (WY2017–2025)"
+author: "B. N. Harvey"
+date: "`r format(Sys.Date(), '%d %B %Y')`"
+output:
+  word_document:
+    toc: true
+    toc_depth: 2
+  html_document:
+    toc: true
+    toc_depth: 2
+    theme: readable
+subtitle: Supporting information for the tidal parr manuscript submission
+---
+
+```{r setup, include=FALSE}
+# EDSM appendix write-up: the main-text EDSM fits (TPS sampling years, WY2018-2021) compared with
+# the same model set fitted to the whole EDSM Kodiak-trawl record, WY2017-2025 (template: the SKT
+# appendix, skt_analysis/skt_appendix_writeup_wy1821.Rmd). Every number is computed when knitted.
+knitr::opts_chunk$set(echo = FALSE, message = FALSE, warning = FALSE)
+suppressPackageStartupMessages({library(dplyr); library(tidyr); library(readr); library(knitr)})
+
+find_repo_root <- function(path = getwd()) {
+  p <- normalizePath(path)
+  while (!length(list.files(p, pattern = "\\.Rproj$"))) {
+    if (dirname(p) == p) stop("No .Rproj file found above ", path)
+    p <- dirname(p)
+  }
+  p
+}
+ROOT <- find_repo_root()
+knitr::opts_knit$set(root.dir = ROOT)
+IS_PNAS <- dir.exists(file.path(ROOT, "appendix_edsm_kodiak_trawl"))
+APP <- file.path(ROOT, if (IS_PNAS) "appendix_edsm_kodiak_trawl" else "edsm_full_record_appendix")
+# data + k-fold tables: fit folders in the working project, copies under APP in the submission repo
+D_WY <- if (IS_PNAS) file.path(APP, "data") else file.path(ROOT, "fits_edsm_wy2018_2021", "data")
+D_FR <- if (IS_PNAS) file.path(APP, "data") else file.path(ROOT, "fits_edsm_full_record", "data")
+F_WY <- if (IS_PNAS) file.path(APP, "fits", "edsm_wy1821") else file.path(ROOT, "fits_edsm_wy2018_2021")
+F_FR <- if (IS_PNAS) file.path(APP, "fits", "edsm_full")   else file.path(ROOT, "fits_edsm_full_record")
+CACHE <- file.path(APP, "cache")
+
+CMP <- file.path(APP, "comparison_figs", "png_previews")
+figc <- function(stem) {
+  f <- file.path(CMP, paste0(stem, "_preview.png"))
+  if (!file.exists(f)) stop("missing figure ", f, " -- run edsm_comparison_figures.R")
+  knitr::include_graphics(f, rel_path = FALSE)
+}
+rd <- function(...) read_csv(file.path(...), show_col_types = FALSE, guess_max = 1e5)
+f1 <- function(x, d = 2) formatC(x, format = "f", digits = d, big.mark = ",")
+f0i <- function(x) formatC(x, format = "d", big.mark = ",")
+ci <- function(m, lo, hi, d = 2) sprintf("%s [%s, %s]", f1(m, d), f1(lo, d), f1(hi, d))
+pc <- function(x) sprintf("%.0f%%", 100 * x)
+
+# ---- data ------------------------------------------------------------------------------
+tows_wy <- rd(D_WY, "tow_12_6_edsm_wq_nona_v7.4_wy2018_2021.csv")
+tows_fr <- rd(D_FR, "tow_12_6_edsm_wq_nona_full_record.csv")
+stopifnot(nrow(tows_wy) == 3637, nrow(tows_fr) == 7985, all(tows_wy$water_year %in% 2018:2021),
+          sum(tows_wy$n_l_75) == 84, sum(tows_fr$n_l_75) == 612)
+mon <- function(d) as.integer(substr(d$SampleDate, 1, 2))
+tows_fr$month <- mon(tows_fr); tows_wy$month <- mon(tows_wy)
+n_apr23 <- sum(tows_fr$month == 4);  f_apr23 <- sum(tows_fr$n_l_75[tows_fr$month == 4])
+n_jun25 <- sum(tows_fr$month == 6 & tows_fr$water_year == 2025)
+f_jun25 <- sum(tows_fr$n_l_75[tows_fr$month == 6 & tows_fr$water_year == 2025])
+n_jun_old <- sum(tows_fr$month == 6 & tows_fr$water_year <= 2021)
+stopifnot(all(tows_fr$water_year[tows_fr$month == 4] == 2023))
+new <- tows_fr$water_year >= 2022
+ds  <- tows_fr$distance_source[new]
+share_interp <- mean(grepl("interpolated", ds)); share_manual <- mean(grepl("manual", ds))
+n_st_new <- n_distinct(tows_fr$StationCode[new])
+
+cms <- function(d) d$OUT_Moving_Mean_30d * 0.0283168
+q90 <- function(d) unname(quantile(cms(d), 0.9))
+near_hi <- function(d) cms(d) >= 0.75 * q90(d)
+f0 <- function(x) formatC(round(x, -1), format = "d", big.mark = ",")
+ge90 <- function(d) cms(d) >= q90(d)
+pos90 <- function(d) pc(mean(ge90(d)[d$n_l_75 > 0]))
+cpue_ratio <- function(d) { h <- ge90(d)
+  sprintf("%.1f", (sum(d$n_l_75[h]) / sum(d$Volume[h])) / (sum(d$n_l_75[!h]) / sum(d$Volume[!h]))) }
+hi_txt <- function(d) sprintf("%s tows, %d with catch, from %s", f0i(sum(near_hi(d))),
+  sum(d$n_l_75[near_hi(d)] > 0), {wy <- sort(unique(d$water_year[near_hi(d) & d$n_l_75 > 0]))
+  if (length(wy) == 1) paste("WY", wy) else paste(length(wy), "water years")})
+
+# ---- model results -----------------------------------------------------------------------
+num_of <- function(x) as.integer(sub("fit_edsm_", "", x))
+kf_wy <- rd(F_WY, "fit_edsm_topmods_catch_kfold5_station_comparisons.csv") %>% mutate(num = num_of(fit))
+kf_fr <- rd(F_FR, "fit_edsm_topmods_catch_kfold5_station_comparisons.csv") %>% mutate(num = num_of(fit))
+wt_wy <- rd(F_WY, "fit_edsm0-21_kfold5_station_weights.csv") %>% mutate(num = num_of(model))
+wt_fr <- rd(F_FR, "fit_edsm0-21_kfold5_station_weights.csv") %>% mutate(num = num_of(model))
+kf_wy <- left_join(kf_wy, wt_wy %>% select(num, stacking_weight = stacking), by = "num")
+kf_fr <- left_join(kf_fr, wt_fr %>% select(num, stacking_weight = stacking), by = "num")
+cf_wy <- rd(CACHE, "edsm_wy1821_stacked_coefficients_main.csv")
+cf_fr <- rd(CACHE, "edsm_full_stacked_coefficients_main.csv")
+dg_wy <- rd(F_WY, "fit_edsm0-21_convergence_wy1821.csv")
+dg_fr <- rd(F_FR, "fit_edsm0-21_convergence_full_record.csv")
+stopifnot(nrow(kf_wy) == 22, nrow(kf_fr) == 22, nrow(dg_wy) == 22, nrow(dg_fr) == 22)
+
+FIXEF <- c("", "out30_z", "out30_z + distance_along_channel_z", "out30_z + distance_m_z",
+  "out30_z + distance_along_channel_z + distance_m_z", "out30_z * distance_along_channel_z",
+  "out30_z * distance_m_z", "out30_z * distance_along_channel_z + distance_m_z",
+  "out30_z * distance_m_z + distance_along_channel_z", "out30_z * (distance_m_z + distance_along_channel_z)",
+  "out30_z * (distance_m_z + distance_along_channel_z) + secchi_z",
+  "out30_z * (distance_m_z + distance_along_channel_z) + habitat2020 + secchi_z",
+  "out30_z * (distance_m_z + distance_along_channel_z) + habitat2020 + dox_z",
+  "out30_z * (distance_m_z + distance_along_channel_z) + habitat2020 + secchi_z + dox_z",
+  "out30_z * (distance_m_z + distance_along_channel_z) + habitat2020",
+  "out30_z * (distance_m_z + distance_along_channel_z) + dox_z",
+  "out30_z * (distance_m_z + distance_along_channel_z) + secchi_z + dox_z",
+  "out30_z + secchi_z", "out30_z + distance_m_z + secchi_z", "out30_z + distance_along_channel_z + secchi_z",
+  "out30_z * distance_m_z + secchi_z", "out30_z * distance_along_channel_z + secchi_z")
+names(FIXEF) <- 0:21
+
+coef_of <- function(cf, p) cf[cf$param == p, ]
+z_col <- c(b_out30_z = "OUT_Moving_Mean_30d", b_secchi_z = "Secchi", b_dox_z = "Dissolved_Oxygen",
+           b_distance_along_channel_z = "DistanceAlongChannel", b_distance_m_z = "Distance_m")
+sd_ratio <- vapply(z_col, function(cl) sd(tows_fr[[cl]]) / sd(tows_wy[[cl]]), 0)
+sfac <- function(p) prod(vapply(strsplit(sub("^b_", "", p), ":", fixed = TRUE)[[1]],
+  function(v) { k <- paste0("b_", v); if (k %in% names(sd_ratio)) sd_ratio[[k]] else 1 }, 0))
+cwy_common <- function(p) { r <- coef_of(cf_wy, p); s <- sfac(p); ci(r$median * s, r$`q2.5` * s, r$`q97.5` * s) }
+cwy <- function(p) { r <- coef_of(cf_wy, p); ci(r$median, r$`q2.5`, r$`q97.5`) }
+cfr <- function(p) { r <- coef_of(cf_fr, p); ci(r$median, r$`q2.5`, r$`q97.5`) }
+pgt <- function(cf, p) f1(coef_of(cf, p)$p_gt0, 2)
+wratio <- function(p) { a <- coef_of(cf_wy, p); b <- coef_of(cf_fr, p)
+  (a$`q97.5` - a$`q2.5`) * sfac(p) / (b$`q97.5` - b$`q2.5`) }
+w_top <- function(l, n = 5) l %>% arrange(desc(stacking_weight)) %>% slice_head(n = n) %>%
+  transmute(s = sprintf("%d (%.2f)", num, stacking_weight)) %>% pull(s) %>% paste(collapse = ", ")
+pos_wy <- sum(tows_wy$n_l_75 > 0); pos_fr <- sum(tows_fr$n_l_75 > 0)
+n75_by_wy <- tapply(tows_fr$n_l_75, tows_fr$water_year, sum)
+```
+
+# Text for the main manuscript
+
+*Suggested wording; edit to taste.*
+
+To test whether the EDSM results for the TPS sampling years hold over a longer record, we refitted
+the EDSM catch-model set to every Kodiak-trawl tow from WY2017 to WY2025 (`r f0i(nrow(tows_fr))`
+tows, `r sum(tows_fr$n_l_75)` measured parr < 75 mm, compared with `r f0i(nrow(tows_wy))` tows and
+`r sum(tows_wy$n_l_75)` parr in WY2018–2021). In both records catch of parr < 75 mm increased
+with 30-day outflow and decreased with Secchi depth and with distance downstream. The Secchi and
+distance effects were nearly identical (Secchi: WY2018–2021 `r cwy_common("b_secchi_z")`;
+WY2017–2025 `r cfr("b_secchi_z")`; coefficients per standard deviation of the full record, median
+[95% interval]). The outflow effect per unit outflow was smaller over the full record
+(`r cwy_common("b_out30_z")` vs `r cfr("b_out30_z")`), which spans outflows about twice as high
+and several wet years rather than one (Appendix S#).
+
+# 1. Purpose
+
+In the main text the EDSM catch models are fitted to WY2018–2021, the years the TPS sampled, so
+that the two surveys describe the same years. Most of the EDSM parr < 75 mm in those years
+(`r n75_by_wy[["2019"]]` of `r sum(tows_wy$n_l_75)`) were caught in a single wet year, WY2019.
+EDSM has sampled with the Kodiak trawl since WY2017. This appendix asks one question: **do the
+EDSM catch models fitted to the TPS years agree with the same models fitted to the whole EDSM
+Kodiak record (WY2017–2025)?** The full record adds `r sum(tows_fr$n_l_75) - sum(tows_wy$n_l_75)`
+parr < 75 mm from five more water years, including three (WY2023–2025) with substantial catch.
+
+| record | water years | tows | stations | Chinook catch | measured fish < 75 mm | tows with fish < 75 mm |
+|---|---|---|---|---|---|---|
+| TPS years (main text) | 2018–2021 | `r f0i(nrow(tows_wy))` | `r f0i(n_distinct(tows_wy$StationCode))` | `r f0i(sum(tows_wy$Chinook_Salmon_Catch))` | `r sum(tows_wy$n_l_75)` | `r pos_wy` |
+| full record | 2017–2025 | `r f0i(nrow(tows_fr))` | `r f0i(n_distinct(tows_fr$StationCode))` | `r f0i(sum(tows_fr$Chinook_Salmon_Catch))` | `r sum(tows_fr$n_l_75)` | `r pos_fr` |
+
+# 2. Data
+
+**Survey and gear.** EDSM tows a Kodiak trawl at stations drawn each week by a spatially balanced
+(GRTS) design, so stations are rarely revisited, unlike the fixed SKT and TPS sites. Only Kodiak
+tows are used; EDSM's 20-mm net is not.
+
+**Window.** December–June of each water year, as for TPS and the main-text EDSM fits. Within
+WY2017–2021 the Kodiak trawl did not fish April or May (the 20-mm net was used then) and fished
+June only in WY2017 and WY2020 (`r n_jun_old` tows). In the later record the Kodiak trawl fished
+April 2023 (`r n_apr23` tows, `r f_apr23` parr < 75 mm) and June 2025 (`r n_jun25` tows,
+`r f_jun25` parr). Both are kept: April 2023 is the only Kodiak sampling in April and fills part
+of the gap in the seasonal smooth; the June 2025 zeros inform the end of the season.
+
+**WY2017–2021 tows** are exactly the tows of the main-text EDSM dataset (v7.4). **WY2022–2025
+tows** were built from the EDSM Kodiak trawl catch and length table (EDI package edi.415,
+`EDSM_KDTR.csv`) with the same rules: tow volume as reported; response = measured Chinook < 75 mm
+fork length; Secchi depth in cm; 30-day trailing mean of the Dayflow Net Delta Outflow Index
+(sample day included). The same build reproduced every WY2017–2021 tow of the v7.4 dataset exactly
+on catch, the < 75 mm count, Secchi depth, volume and outflow.
+
+**Station covariates.** The WY2022–2025 stations (`r f0i(n_st_new)` in the model dataset) are new
+GRTS draws. Distance downstream along the channel, distance off the main stem and water-body type
+were computed in GIS for most of them, by the same method as for the WY2017–2021 stations. For
+stations GIS could not resolve, the two distances were interpolated from neighbouring stations
+along water (`r pc(share_interp)` of WY2022–2025 tows) or set by hand (`r pc(share_manual)`).
+
+**Model dataset.** Complete cases on the modelled covariates (as for the main-text EDSM fits);
+covariates are z-scored within each record. The WY2018–2021 rows of the full-record dataset,
+re-standardised on those rows, reproduce the main-text EDSM dataset exactly (`r f0i(nrow(tows_wy))`
+tows).
+
+```{r tab-s1}
+cpue_scale <- 10000
+summ <- function(d) d %>% summarise(
+  Tows = n(), Stations = n_distinct(StationCode),
+  `Total catch` = sum(Chinook_Salmon_Catch),
+  `Detections < 75 mm` = sum(n_l_75 > 0),
+  `Catch < 75 mm` = sum(n_l_75),
+  `CPUE < 75 mm` = sum(n_l_75) / sum(Volume) * cpue_scale, .groups = "drop")
+s1 <- bind_rows(
+  tows_fr %>% group_by(`Water year` = as.character(water_year)) %>% summ() %>%
+    mutate(`Water year` = ifelse(`Water year` %in% 2018:2021, paste0(`Water year`, " (TPS)"), `Water year`)),
+  tows_wy %>% summ() %>% mutate(`Water year` = "2018–2021"),
+  tows_fr %>% summ() %>% mutate(`Water year` = "2017–2025"))
+stopifnot(sum(s1$Tows[1:9]) == nrow(tows_fr))
+kable(s1 %>% mutate(`CPUE < 75 mm` = f1(`CPUE < 75 mm`, 3)), align = "lrrrrrr",
+      caption = paste(
+        "**Table S1.** EDSM Kodiak-trawl effort and Chinook Salmon catch in the study region,",
+        "December–June, by water year, with multi-year totals; (TPS) marks the TPS sampling years.",
+        "Tows are those with complete covariates (the model dataset). Catch < 75 mm counts measured",
+        "fish only; CPUE < 75 mm is pooled over the period (catch ÷ total volume) per 10,000 m³."))
+```
+
+# 3. Models
+
+The model set, priors and sampler settings are those of the main-text EDSM fits:
+
+`n_l_75 ~ <fixed effects> + s(water-year day) + offset(log(Volume)) + (1 | StationCode)`,
+
+negative binomial (log link), coefficients normal(0, 2.5), shape gamma(2, 0.1), intercept
+normal(−5.5, 2), smooth SD normal(20, 5); 4 chains of 3,000 iterations (2,000 warm-up),
+`adapt_delta` 0.99, maximum tree depth 12. Models 0–21 (Table S2) combine outflow, the two
+distances and their interactions with outflow, water-body type, Secchi depth and dissolved oxygen.
+No water-year term is included, as in the main text. Models are compared by grouped 5-fold
+cross-validation with stations as groups (folds re-drawn for the full record, whose WY2022–2025
+stations are new), combined by stacking on the pointwise ELPD, and ensemble coefficients are the
+stacking-weighted mixture of posterior draws.
+
+# 4. Results: do the two records agree?
+
+**Model comparison.** The stacking weight goes to models `r w_top(kf_wy)` in WY2018–2021 and
+`r w_top(kf_fr)` in the full record (model number, weight; Table S2, Figs. S1, S2).
+
+```{r tab-s2}
+lab <- function(fx) {
+  fx <- ifelse(is.na(fx) | fx == "", "(season only)", fx)
+  fx <- gsub("out30_z", "Outflow", fx); fx <- gsub("distance_along_channel_z", "Downstream", fx)
+  fx <- gsub("distance_m_z", "Off main stem", fx); fx <- gsub("secchi_z", "Secchi", fx)
+  fx <- gsub("dox_z", "DO", fx); fx <- gsub("habitat2020", "Water body", fx); gsub(" \\* ", " × ", fx)
+}
+fmt <- function(l, tag) l %>% transmute(num,
+  !!paste0("ΔELPD (SE), ", tag) := sprintf("%s (%s)", f1(elpd_diff, 1), f1(se_diff, 1)),
+  !!paste0("Weight, ", tag) := f1(stacking_weight, 2))
+s2 <- kf_fr %>% select(num, elpd_diff) %>%
+  left_join(fmt(kf_wy, "2018–21"), by = "num") %>% left_join(fmt(kf_fr, "2017–25"), by = "num") %>%
+  arrange(desc(elpd_diff)) %>%
+  transmute(Model = num, `Fixed effects` = lab(FIXEF[as.character(num)]),
+            across(starts_with("ΔELPD") | starts_with("Weight")))
+s2 <- s2[, c(1, 2, 3, 5, 4, 6)]
+kable(s2, align = "rlrrrr", caption = paste(
+  "**Table S2.** EDSM model set: difference in expected log predictive density from the best model",
+  "(grouped 5-fold cross-validation by station; ΔELPD and its SE) and stacking weight, for",
+  sprintf("WY2018–2021 (%s tows) and the full record WY2017–2025 (%s tows).", f0i(nrow(tows_wy)), f0i(nrow(tows_fr))),
+  "Ordered by the full-record ranking. Every model also has s(water-year day), offset(log Volume)",
+  "and a station random intercept; × includes both main effects."))
+```
+
+**Ensemble effects.** Table S3 gives the stacked ensemble coefficients of both records, each per
+standard deviation of its own covariates; Fig. S3 sets the posteriors side by side on one scale
+(WY2018–2021 coefficients re-expressed per SD of the full record).
+
+* **30-day outflow:** WY2018–2021 `r cwy_common("b_out30_z")` vs full record `r cfr("b_out30_z")`
+  (P(> 0) `r pgt(cf_wy, "b_out30_z")` and `r pgt(cf_fr, "b_out30_z")`; WY2018–2021 interval
+  `r f1(wratio("b_out30_z"), 1)` times as wide).
+* **Secchi depth:** `r cwy_common("b_secchi_z")` vs `r cfr("b_secchi_z")`
+  (P(> 0) `r pgt(cf_wy, "b_secchi_z")` and `r pgt(cf_fr, "b_secchi_z")`).
+* **Distance downstream:** `r cwy_common("b_distance_along_channel_z")` vs
+  `r cfr("b_distance_along_channel_z")`.
+* **Dissolved oxygen:** `r cwy_common("b_dox_z")` vs `r cfr("b_dox_z")` (stacking weight of the
+  models with it: `r f1(coef_of(cf_wy, "b_dox_z")$weight_with_term, 2)` and
+  `r f1(coef_of(cf_fr, "b_dox_z")$weight_with_term, 2)`).
+
+Terms that also enter an interaction are main effects at each record's own covariate means, so
+their comparison is approximate.
+
+**Interpretation.** The direction of every effect with clear support is the same in both records:
+more parr < 75 mm at higher outflow, in more turbid water and farther upstream, with no
+dissolved-oxygen effect. Secchi depth and distance downstream agree in size as well as sign. The
+outflow coefficient does not: on a common scale the WY2018–2021 slope is about
+`r sprintf("%.1f", coef_of(cf_wy, "b_out30_z")$median * sfac("b_out30_z") / coef_of(cf_fr, "b_out30_z")$median)`
+times the full-record slope and the two 95% intervals do not overlap. In WY2018–2021 the outflow
+slope rests almost entirely on one wet year (`r n75_by_wy[["2019"]]` of `r sum(tows_wy$n_l_75)` parr
+in WY2019) and on outflows below `r f0(max(cms(tows_wy)))` cms; the full record reaches
+`r f0(max(cms(tows_fr)))` cms and takes its high-outflow catch from
+`r length(unique(tows_fr$water_year[near_hi(tows_fr) & tows_fr$n_l_75 > 0]))` water years. The
+shorter record's log-linear outflow slope is therefore steeper than the longer record supports. The main-text conclusion that catch rises with outflow holds; the
+WY2018–2021 slope should not be read as a precise per-cms rate. Model ranking also shifts
+(Table S2): in the full record the Secchi models with distance downstream dominate (models 19, 21,
+16), and the water-body models (11, 13, 14) carry almost no weight, consistent with the flat
+water-body effect in both records.
+
+```{r tab-s3}
+pl <- c(b_out30_z = "30-day outflow", b_secchi_z = "Secchi depth", b_dox_z = "Dissolved oxygen",
+        b_distance_along_channel_z = "Distance downstream",
+        b_distance_m_z = "Distance off main stem",
+        `b_distance_along_channel_z:out30_z` = "Distance downstream × outflow",
+        `b_distance_m_z:out30_z` = "Distance off main stem × outflow",
+        b_habitat2020Shoal = "Water body: open shoal (ref. distributary)",
+        b_habitat2020Terminal = "Water body: terminal channel (ref. distributary)")
+row_of <- function(cf, p) {
+  r <- coef_of(cf, p)
+  if (!nrow(r)) return(c("–", "–", "–"))
+  c(ci(r$median, r$`q2.5`, r$`q97.5`), f1(r$p_gt0, 2), f1(r$weight_with_term, 2))
+}
+s3 <- do.call(rbind, lapply(names(pl), function(p) c(pl[[p]], row_of(cf_wy, p), row_of(cf_fr, p))))
+colnames(s3) <- c("Term", "2018–21 median [95%]", "P(>0)", "Weight", "2017–25 median [95%]", "P(>0)", "Weight")
+kable(s3, align = "lrrrrrr", caption = paste(
+  "**Table S3.** Stacked ensemble coefficients (standardized within each record; posterior median",
+  "and 95% interval of the stacking-weighted mixture over the models that contain the term), the",
+  "posterior probability the coefficient is positive, and the total stacking weight of the models",
+  sprintf("that contain it. WY2018–2021 (%s tows) and full record WY2017–2025 (%s tows).",
+          f0i(nrow(tows_wy)), f0i(nrow(tows_fr)))))
+```
+
+```{r fig-s1, fig.cap = sprintf("**Figure S1.** EDSM model set, WY2018–2021 (%s tows; the main-text fits): difference in expected log predictive density from the best model (grouped 5-fold CV by station, ΔELPD ± SE; left), stacking weight (centre), and the covariates in each model (right; Hydro = water-body type, DO = dissolved oxygen). Models are ordered by ELPD.", f0i(nrow(tows_wy))), out.width = "85%"}
+figc("model_comparison_edsm_wy1821_kfold_lines")
+```
+
+```{r fig-s2, fig.cap = sprintf("**Figure S2.** EDSM model set, full record WY2017–2025 (%s tows), as in Fig. S1.", f0i(nrow(tows_fr))), out.width = "85%"}
+figc("model_comparison_edsm_full_kfold_lines")
+```
+
+```{r fig-s3, fig.cap = "**Figure S3.** Posterior coefficient distributions of the EDSM models, WY2018–2021 (above each axis) and full record WY2017–2025 (below). Each slab is one model's posterior, shaded by its stacking weight; labels give model number (stacking weight, %), for models carrying at least 1% of the weight within the top 95% for that term. Ticks mark each model's posterior median. WY2018–2021 coefficients are re-expressed per standard deviation of the full record so the two records share one scale.", out.width = "55%"}
+figc("edsm_wy1821_vs_full_butterfly_forest_alt4")
+```
+
+```{r fig-s4, fig.cap = sprintf("**Figure S4.** Stacked-ensemble conditional effects on expected catch of parr < 75 mm per 10,000 m³ swept, WY2018–2021 (left) and full record WY2017–2025 (right): posterior median (line) and 90%% interval (band), population level, corrected to the station-marginal mean. Each column is conditioned on its own record, since the question is whether the WY2018–2021 inference holds over the longer record. Secchi-depth and water-body-type panels are drawn at the record's 90th-percentile 30-day outflow (%s and %s cms), the top interaction level, because catch rates were higher there: tows at or above it (10%% of tows) were %s and %s of positive tows and caught %s and %s times as many parr per volume as other tows. Within each model, under the log link, proportional effects do not depend on this value, which sets only the CPUE scale. Other continuous covariates are at record means, water-year day at its mean and water-body type at Distributary; the outflow panel holds all others at their means; interaction panels show each record's 10th, 50th and 90th percentiles. Lines and bands are solid over the covariate range in tows near the conditioning outflow (≥ 75%% of the 90th percentile: WY2018–2021, %s; full record, %s; ±25%% for the 10th and 50th percentiles) and dashed with a faint band outside it. X-axis ticks mark observed tows, black near the 90th-percentile outflow and grey otherwise (all tows are in the fits). Y-axes (0–15 outflow, 0–5 otherwise) match the main-text TPS/EDSM figure. Dissolved oxygen is not drawn (flat, as in the main text).", f0(q90(tows_wy)), f0(q90(tows_fr)), pos90(tows_wy), pos90(tows_fr), cpue_ratio(tows_wy), cpue_ratio(tows_fr), hi_txt(tows_wy), hi_txt(tows_fr)), out.width = "100%"}
+figc("edsm_wy1821_vs_full_conditional_effects_origscale")
+```
+
+```{r fig-s5, fig.cap = "**Figure S5.** Secchi-depth (water clarity) conditional effect of the stacked ensemble, WY2018–2021 (left) and full record WY2017–2025 (right), other covariates at record means: posterior median and 90% interval; ticks mark observed tows.", out.width = "100%"}
+figc("edsm_secchi_conditional_effects_EC_wy1821_vs_full")
+```
+
+# 5. Diagnostics
+
+Across the 22 WY2018–2021 fits and 22 full-record fits, maximum R-hat was
+`r f1(max(dg_wy$max_rhat, dg_fr$max_rhat), 3)`, minimum bulk ESS
+`r f0i(min(dg_wy$min_ess_bulk, dg_fr$min_ess_bulk))`, and
+`r sum(dg_wy$divergences) + sum(dg_fr$divergences)` divergent transitions occurred in total.
+
+# 6. Code and data availability
+
+All code for this appendix is in the `appendix_edsm_kodiak_trawl/` folder of the submission
+repository. `15_build_edsm_full_record_model_frame.R` builds the full-record model dataset and checks
+its WY2018–2021 rows against the main-text dataset; `16_run_edsm_full_record_fits.R` fits models
+0–21; `17_build_edsm_full_record_weights.R` computes the cross-validation comparison and stacking
+weights; `edsm_build_comparison_caches.R` stores the coefficient draws and ensemble conditional
+effects of both records; `edsm_comparison_figures.R` draws Figs. S1–S5 (in `comparison_figs/`),
+reusing the plotting functions of the main-text figures. EDSM data: EDI package edi.415; Dayflow:
+California Department of Water Resources.

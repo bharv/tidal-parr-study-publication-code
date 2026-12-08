@@ -31,7 +31,9 @@ Rscript appendix_skt_kodiak_trawl/skt_comparison_figures.R          # side-by-si
 ```
 
 Outputs go to `full_record/`, `wy2018_2021_db/` (database runs) and `data/`, `fits/`, `cache/`,
-`figs/` (the combined-file WY2017–2021 run), each with `data/ fits/ cache/ figs/` inside.
+`figs/` (the combined-file WY2017–2021 run, superseded; its figures are not kept), each with
+`data/ fits/ cache/ figs/` inside. The appendix figures are in `comparison_figs/` (copied from the
+working project), which the write-up needs in order to knit.
 
 ## Data sources
 
