@@ -32,6 +32,17 @@ Rscript appendix_edsm_kodiak_trawl/edsm_comparison_figures.R
 Data, fit tables, caches and figures in this folder are copies for knitting; like all data they are
 not committed (the repository is code-only).
 
+## Dataset build (`dataset_build/`)
+
+Scripts 01–14 build the WY2017–2025 tow table that script 15 reads (`data/derived_edsm_full_record/EDSM_tows_WY2017_2025_Dec_Jun.csv`). They run in the working project, which holds the EDI downloads and GIS deliveries, in order:
+
+- `01`: station list sent to GIS for the WY2022–2025 stations
+- `02`: EDSM Kodiak tows WY2017–2025 from EDI edi.415, checked against the v7.4 WY2017–2021 tows
+- `03`–`07`, `09`–`11`, `13`: QC tables and maps of the GIS distance and water-body delivery
+- `08`: interpolation of missing distances from neighbouring stations along water
+- `12`: manual values for the stations interpolation could not resolve
+- `14`: the final full-record dataset (`distance_source` records how each station's distances were set)
+
 ## Data sources
 
 - WY2017–2021: the main-text EDSM dataset (`All_Surveys_Combined_v7.4.csv`).
