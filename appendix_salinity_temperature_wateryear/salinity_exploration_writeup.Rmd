@@ -1,0 +1,499 @@
+---
+output:
+  word_document: default
+  html_document: default
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = FALSE, message = FALSE, warning = FALSE)
+# Knit from the repository root so paths work from this sub-folder; walk up to the .Rproj folder.
+find_repo_root <- function(path = getwd()) {
+  p <- normalizePath(path)
+  while (!length(list.files(p, pattern = "\\.Rproj$"))) {
+    if (dirname(p) == p) stop("No .Rproj file found above ", path)
+    p <- dirname(p)
+  }
+  p
+}
+knitr::opts_knit$set(root.dir = find_repo_root())
+# Appendix figures live in appendix_salinity_temperature_wateryear/figs/ (written by the A06-A09 scripts in this folder).
+# Uses the PNG if there is one, else the _preview.png, else the TIFF (S3 and S4 have no PNG).
+fig <- function(stem) {
+  dir <- file.path(find_repo_root(), "appendix_salinity_temperature_wateryear", "figs")
+  for (s in c(".png", "_preview.png", ".tiff")) {
+    f <- file.path(dir, paste0(stem, s))
+    if (file.exists(f)) return(knitr::include_graphics(f, rel_path = FALSE))
+  }
+  stop("Figure not found in appendix_salinity_temperature_wateryear/figs/: ", stem)
+}
+```
+# Appendix 2. Salinity and water_year covariate inclusion/exclusion exploration
+
+*Drafted 2026-11-09, revised 2026-11-15; EDSM numbers updated 2026-12-01 from the refits on corrected fish counts. Numbers from `fits_edsm_countfix/` (fits 0–27) and `fits_tps_wq_Vfix/` (fits 0–17). Supporting figures written to `appendix_salinity_temperature_wateryear/figs/` with a `sal_` prefix. Outflow is reported throughout in m³ s⁻¹.*
+
+---
+
+# 1. Why water year was not included as a covariate
+
+**The argument, as made during model development.**
+
+Outflow and salinity act at different scales, landscape and local, to influence fish use of estuarine habitat, and only outflow provides a mechanistic explanation for why parr are in the estuary. Salinity could potentially explain where in the estuary juvenile salmon are found once in the estuary, but we were concerned salinity would be confounded by outflow effects because the high outflow that brings juveniles into the estuary also freshens the estuary substantially and reduces salinity gradients substanially such that most catch occurred in habitat with low salinity but not due to fish preference of selection of low salinity. The model may then partition variance in catch to suggest low salinity is a cause of fish catch, rather than a biproduct of the driver (outflow) which both brings salmon into the estuary and simultaneously freshens the places it carries salmon.
+
+- **Outflow is a landscape-scale driver.** Munsch (2020) showed that juvenile Chinook presence in the tidal estuary in a given year is largely determined by how much water moved down the system that year and whether a sufficient flow event occurred to transport parr into the estuary.
+- **A water-year factor would likely mask the outflow effect.** Because high outflow occurred in only one (TPS) or two (EDSM) years of the study, and therefore tidal parr catch occurred almost exclusively in these one/two wet years, concern was that including water_year in the models would absorb much of the catch variability to the between_year effect when it is rightly attributable to outflow. Adding year as a factor partitions all between-year variation into the year term. Because outflow's hypothesized effect *is* largely between-year (water years tend to be high or low outflow), we were concerned a year factor would absorb the very signal the model was built to estimate, leaving the outflow coefficient to be identified only from within-year variation not explained by the highly contrasting between year variation.
+- **With four to five water years, the factor is close to a restatement of outflow.** Mean 30-day outflow at sampled tows differs by more than an order of magnitude between years (EDSM: 5,186 m³ s⁻¹ in WY2017 vs 228 m³ s⁻¹ in WY2021), so a year factor and mean annual outflow are nearly interchangeable. Fitting both asks the data to separate two near-identical predictors on four or five effective observations.
+- **Catch is concentrated in one (Tidal Parr) or two (EDSM) years per survey, so most year levels are near-degenerate.** EDSM caught zero fish in 1,042 WY2020 tows and one fish in each of WY2018 and WY2021; TPS caught one fish in each of WY2020 and WY2021. A year factor asked to estimate those levels is estimating a coefficient at or near complete separation, controlled only by the prior.
+- **Salinity is a local condition.** If salinity matters, it should matter in deciding *where* a fish resides once it is already in the estuary if enough variability in salinity exists near to where a rearing salmon ends up following advection into the estuary by a high flow/turbidity event. This makes salinity selection a within-year, within-reach question.
+
+
+**This was tested.** Section S*n*.5 below reports two models that add `factor(water_year)` to the best salinity-bearing model in each survey (TPS fit 17, EDSM fit 27). Note, these exra fits were constructed for diagnostics, and are not reported in the manuscript model comparisons or stacking weights.
+
+**Consequence for the salinity question.** The same reasoning we provide below for why salinity was not retained in the manuscript results is why the salinity effect cannot be completely resolved from the outflow effect: with no year term, salinity's effect includes the between-year salinity contrast, where it is inseparable from beween year outflow, and adding a year term to separate within from between year saliniy effects would mask the outflow effect. This required a structural trade-off, which we resolved by leaving both salinity and the year term out of the reported model fits - opting instead to explain explore and explain this modeling choice here.
+
+**Why was s(water_year_day) retained if it also could be correlated with seasonal patterns in outflow?** The seasonal term `s(water_year_day)` is retained in all models because it absorbs the within-season timing arc of migration without absorbing the between-year contrast in flow, and for the most part is no correlated with within-season 30d_outflow.
+
+---
+
+# 2. Main-manuscript text (brief, no numbers)
+
+> **Methods / Results, short paragraph:**
+>
+> Salinity was not included among the covariates in the models presented here. Because
+> salinity in this estuary is itself produced by freshwater outflow, the two cannot be
+> separated using these surveys: the same high-flow events that transport juvenile
+> salmon downstream also push fresh water into the regions they are transported to, so
+> fish and fresh water arrive together. Low salinity where fish were caught is therefore
+> expected whether or not salinity has any influence on where fish choose to be. To
+> confirm that this choice does not drive our conclusions, we refit the full model set
+> with salinity added, and with water temperature added, in the same way the other
+> water-quality variables were originally screened. Salinity models were competitive and
+> salinity coefficients were negative, as expected, but once Secchi depth and the
+> landscape covariates were in the model the estimates for those covariates were
+> essentially unchanged and no conclusion of the paper was altered; water temperature
+> showed no effect at all. Because the salinity models add a predictor whose estimate
+> cannot be interpreted — it may reflect a response to salinity, or simply mark where
+> outflow delivered fish — we report the models without salinity in the main text and
+> present the full set of salinity models, their coefficients, their predictive
+> performance and their model-averaged weights in Appendix S*n*.
+>
+> Secchi depth is treated differently, and the two surveys are what justify the
+> distinction. Turbidity is also elevated by outflow, but it clears from the water column
+> much faster than the estuary re-salinifies after a flow event, so turbidity and
+> position become decoupled within a season in a way salinity does not. More importantly,
+> the two surveys fish different parts of the channel: the mid-channel survey detected
+> juvenile salmon almost exclusively under turbid conditions, while the channel-margin
+> survey caught them across the full range of water clarity. A variable that merely
+> tracked outflow would behave the same way in both surveys. That it does not is evidence
+> that water clarity is associated with where in the channel the fish are, rather than
+> simply marking the years and places that outflow reached.
+
+---
+
+# 3. Appendix S*n* — Salinity and temperature: model exploration and results
+
+## S*n*.1 Rationale
+
+Salinity is an obvious candidate covariate for juvenile salmonid distribution in an estuary, and its omission from the model sets presented in the main text requires justification. The concern is not that salinity is unimportant to fish, but that in this system salinity is not independent of the covariate whose effect we set out to estimate.
+
+Freshwater outflow performs two things simultaneously. It transports juvenile Chinook downstream into the tidal estuary, and it displaces saline water seaward from the regions those fish are transported into. Juvenile parr do not migrate seaward rapidly under their own power; they are carried by flow, and they do not continue moving downstream *en masse* until they smolt (fish above our 75 mm fork-length cut-off were excluded from the analysis). The estuary's physical configuration reinforces the coupling: during an outflow pulse, fresh water and fish advance together past Carquinez Strait into San Pablo Bay, and when the pulse relaxes the upstream reaches remain fresh for some time because re-intrusion of saline water is slow.
+
+The logical consequence is that *low salinity where parr were caught is the expected observation under either hypothesis* — whether parr actively select low-salinity water, or whether parr are simply found wherever the freshwater pulse put them. The two hypotheses make the same prediction for these data, so the data cannot distinguish them.
+
+Turbidity is raised by the same outflow, and on its face is open to the same objection. The physical difference is one of timescale: suspended sediment settles out of the water column within days of a pulse passing, whereas saline water re-intrudes over weeks to months. Section S*n*.3 quantifies that difference directly from continuous monitoring records. It is the reason turbidity and position in the estuary decouple within a season while salinity and position do not.
+
+We nonetheless tested salinity explicitly, for two reasons. First, model stacking insures against omitted *structure* among covariates already in the candidate set, but it cannot represent a covariate absent from every model, so the omission had to be checked rather than assumed. Second, the other water-quality covariates (Secchi depth, dissolved oxygen, habitat class) were each screened by adding them to the best-performing landscape model, and a defensible treatment of salinity and temperature required the same systematic screen.
+
+## S*n*.2 Data
+
+### Survey salinity
+
+EDSM salinity was recomputed from specific conductance after a unit error (µS cm⁻¹ entered as mS cm⁻¹) was identified in the original field. Conductance was converted to practical salinity on the Practical Salinity Scale 1978 (UNESCO 1981; Fofonoff and Millard 1983), referenced to 25 °C and atmospheric pressure, using `swSCTp()` in the `oce` package for R (Kelley and Richards 2024). Practical salinity is a dimensionless ratio quantity; following convention we report it in practical salinity units (psu).
+
+Three of 4,241 records implied conductivities above that of seawater (61,108, 121,319 and 189,013 µS cm⁻¹; seawater ≈ 53,000 µS cm⁻¹) and are physically impossible at any location in this estuary. Rather than delete them — which would have changed the number of rows and so broken the positional fold assignment shared by every cross-validated model — they were one-sidedly winsorised to the fourth-highest observed value, 33.06 psu (Dixon 1960; Tukey 1962). This affects 0.07% of records, all of them zero-catch tows in WY2021, and no record was removed. Corrected salinity ranges 0.03–33.06 psu (median 4.07). Every other standardised covariate is byte-identical to the file used for the main analysis (`data/tow_12_6_edsm_wq_salfix_v7.4.csv`).
+
+### Continuous monitoring records
+
+The timescale comparison in Section S*n*.3 uses continuous records from the California Data Exchange Center (CDEC, California Department of Water Resources). Delta outflow is the Delta Outflow Index (CDEC station DTO, daily). Its 30-day trailing mean reproduces the `OUT_Moving_Mean_30d` covariate used in the models almost exactly (*r* = 0.999 across EDSM tow dates, *r* = 0.998 across TPS tow dates; median ratio 1.00), so the monitoring series and the modelled covariate describe the same quantity.
+
+Specific conductance and turbidity were drawn from stations spanning the estuarine gradient. Two of the four stations originally considered cannot supply these data: **Suisun Bay at Benicia Bridge (BEN)** records only river stage, and **Carquinez Bridge near Crockett (CAR)** is a meteorological station recording air temperature, wind, humidity and fuel moisture, with no water-quality sensors. **Sacramento River at Collinsville (CLL)** records conductance but not turbidity. The stations used are therefore:
+
+| CDEC station | location | variable | sensor | record used |
+|---|---|---|---|---|
+| CLL | Sacramento R. at Collinsville | specific conductance | 100 | 1999– |
+| BDL | Montezuma Slough at Beldens Landing | specific conductance | 324 | 2008– |
+| PCT | Suisun Bay at Port Chicago | specific conductance | 100 | 1999– |
+| MRZ | Sacramento R. at Martinez (Carquinez Strait) | specific conductance | 100 | 2007– |
+| MAL | Sacramento R. at Mallard Island | turbidity (NTU) | 27 | 2008– |
+| GZL | Grizzly Bay at Dolphin nr Suisun Slough | turbidity (NTU) | 27 | 2015– |
+| MRZ | Sacramento R. at Martinez (Carquinez Strait) | turbidity (NTU) | 27 | 2008– |
+
+PCT and MRZ stand in for BEN and CAR as the nearest CDEC stations to those positions that carry water-quality sensors; MAL is ~2 km from CLL and supplies turbidity for the confluence. MRZ carries both variables, so salinity and turbidity can be compared at a single location in Carquinez Strait. Sub-daily records were reduced to daily medians (a daily mean is distorted by isolated sensor spikes in several series). Coverage is complete: 242 days per station per water year for every series, in all five water years.
+
+The salinity mapping in Section S*n*.3 additionally uses continuous conductance from the U.S. Geological Survey National Water Information System, which operates the two stations in Carquinez Strait and at Benicia Bridge that CDEC does not instrument for water quality (USGS 11455820, Carquinez Strait at Carquinez Bridge near Crockett; USGS 11455780, Suisun Bay at Benicia Bridge; USGS 11455508, Suisun Bay at Van Sickle Island), using the near-surface sensor where a station reports two depths. Fourteen stations in all were used to interpolate the field: the four CDEC salinity stations above, these three USGS stations, and CDEC Grizzly Bay, Hunter Cut, Ryer cutoff, Honker Bay, Antioch, Sherman Island and Rio Vista. Stations inside the Suisun Marsh (Beldens Landing, Montezuma Slough at Roaring River, Goodyear Slough, Cygnus, Teal Club, Ibis) were excluded from the interpolation: their salinity is regulated by the Suisun Marsh Salinity Control Gates and does not represent the open-estuary gradient. No conductance station west of Carquinez Strait operated during the study years — the San Pablo Bay and Napa River stations both ended in 2005 — which sets the western limit of the interpolation.
+
+## S*n*.3 Observed structure of salinity, turbidity and catch
+
+### Survey-level summary
+
+**Table S1. Survey effort, catch and water-quality distributions by water year.** "Outflow at tows" is the mean across that year's tows of `OUT_Moving_Mean_30d`, the 30-day trailing mean of Delta outflow on each tow date — that is, an effort-weighted average of a rolling mean, and the quantity the models actually use. "Season outflow" is the plain arithmetic mean of daily Delta outflow over 1 November – 30 June, given so that an unambiguous annual figure is also available. IQR is the interquartile range (75th minus 25th percentile).
+
+*EDSM (mid-channel, 4,241 tows, 343 fish)*
+
+| WY | tows | % tows with catch | fish | outflow at tows (m³ s⁻¹) | season outflow (m³ s⁻¹) | mean salinity | salinity SD | salinity IQR | mean Secchi (cm) |
+|---|---|---|---|---|---|---|---|---|---|
+| 2017 | 604 | 13.25 | 259 | 5,186 | 2,680 | 0.46 | **0.95** | 0.19 | 28.0 |
+| 2018 | 979 | 0.10 | 1 | 360 | 477 | 7.14 | 6.63 | 9.32 | 49.3 |
+| 2019 | 970 | 5.77 | 82 | 1,423 | 1,488 | 5.37 | 6.99 | 8.57 | 42.4 |
+| 2020 | 1,042 | 0.00 | 0 | 338 | 314 | 9.30 | 8.40 | 12.86 | 55.1 |
+| 2021 | 646 | 0.15 | 1 | 228 | 192 | 12.02 | 7.82 | 12.91 | 61.2 |
+
+*TPS (channel margin, 818 tows, 76 fish)*
+
+| WY | tows | % tows with catch | fish | outflow at tows (m³ s⁻¹) | season outflow (m³ s⁻¹) | mean salinity | salinity SD | salinity IQR | mean Secchi (cm) |
+|---|---|---|---|---|---|---|---|---|---|
+| 2018 | 173 | 3.47 | 7 | 604 | 477 | 2.82 | 3.31 | 3.82 | 39.6 |
+| 2019 | 251 | 11.95 | 67 | 2,267 | 1,488 | 0.64 | **1.48** | 0.44 | 35.5 |
+| 2020 | 171 | 0.58 | 1 | 353 | 314 | 3.85 | 2.48 | 3.93 | 43.3 |
+| 2021 | 223 | 0.45 | 1 | 246 | 192 | 5.84 | 3.72 | 4.81 | 42.1 |
+
+The two outflow columns differ because the surveys did not sample uniformly through the season: EDSM fished WY2017 disproportionately during the peak, so its effort-weighted figure (5,186) is roughly double the season mean (2,680). The relative ordering of years is identical either way.
+
+The year that produced most of the catch is, in each survey, the year in which the salinity gradient across the estuary largely disappeared: EDSM WY2017 (76% of the EDSM catch) has a within-year salinity SD of 0.95 psu against 6.6–8.4 psu in every other year, and TPS WY2019 (88% of the TPS catch) has 1.48 psu against 2.5–3.7 psu. In other words, in the high-catch years there is very little salinity variation left against which a salinity effect could be identified, because outflow freshened the whole sampled domain.
+
+### Salinity lingers; turbidity does not
+
+**Figure S1** (`sal_cdec_outflow_salinity_turbidity_by_year`) plots daily and 30-day Delta outflow, salinity at four stations and turbidity at three stations, 1 November – 30 June, for each water year. The contrast between panels b and c is the central physical observation of this appendix: the salinity panel is transformed from year to year, while the turbidity panel looks much the same in all five years. In WY2017 and WY2019 salinity at every station, including Martinez in Carquinez Strait, collapses toward zero within weeks of the winter flow rise and stays there for the remainder of the season; in WY2018, WY2020 and WY2021 the stations remain separated across a 0–20 psu gradient all season. Turbidity, by contrast, spikes with individual storms and relaxes between them in every year alike, with no comparable shift in level between wet and dry years.
+
+```{r fig-s1, fig.cap="Figure S1. Daily and 30-day Delta outflow, salinity at four stations and turbidity at three stations, 1 November to 30 June, by water year.", out.width="100%"}
+fig("sal_cdec_outflow_salinity_turbidity_by_year")
+```
+
+**Table S2. Response to the largest outflow pulse of each water year, and recovery.** For each station-year, the pre-pulse baseline is the median over days −45 to −10 relative to the peak; the response is the minimum salinity (or maximum turbidity) within 25 days after the peak; recovery is the number of days from the response until the series returns half-way to baseline.
+
+| | station-years | median response vs baseline | median days to half-recovery | range (days) |
+|---|---|---|---|---|
+| Salinity | 30 | −64.5% | **15.5** | 1–105 |
+| Turbidity | 15 | +69% | **3** | 1–5 |
+
+Turbidity recovers half of its excursion within five days in every station-year observed, and within three days in the median case. Salinity takes five times as long in the median case and, in the wet years, far longer: 99 days at Grizzly Bay and 105 days at Mallard Island in WY2019. This is the quantitative content of the claim that the estuary re-salinifies slowly while it clears quickly.
+
+**Table S3. How much of each variable is outflow, and how much is water year.** The first column is the R² of log(variable) on log of an exponentially-weighted moving average of daily outflow, maximised over the averaging timescale τ (τ between 1 and 180 days; the best-fitting τ is given). The second is the R² of log(variable) on water year as a factor.
+
+| variable | station | best τ (d) | R² on outflow | R² on water year |
+|---|---|---|---|---|
+| Salinity | CLL | 20 | 0.837 | 0.440 |
+| Salinity | BDL | 14 | 0.792 | 0.387 |
+| Salinity | PCT | 10 | 0.910 | 0.458 |
+| Salinity | MAL | 14 | 0.903 | 0.463 |
+| Salinity | GZL | 14 | 0.914 | 0.477 |
+| Salinity | MRZ | 5 | 0.873 | 0.436 |
+| Turbidity | MAL | 3 | 0.123 | 0.040 |
+| Turbidity | GZL | 20 | 0.204 | 0.090 |
+| Turbidity | MRZ | 3 | 0.372 | 0.145 |
+
+Outflow explains 79–91% of the variation in salinity at every station, and 12–37% of the variation in turbidity. Water year explains 39–48% of salinity and 4–15% of turbidity. Salinity is, to a first approximation, a transformation of outflow with a two-week memory; turbidity is not. The season-median values make the same point without any model: across the five water years the median salinity at a station varies by a factor of 12–108, while the median turbidity at a station varies by a factor of 1.2–2.0.
+
+This is the empirical basis for treating the two covariates differently. It does not by itself establish that Secchi depth measures something biologically distinct — that argument rests on the disagreement between the two surveys, given in Section S*n*.6 — but it removes the presumption that Secchi is merely outflow by another name.
+
+### Where the fresh water reached, and where the fish were
+
+**Figure S2** (`sal_salinity_contour_catch_maps`) maps the salinity field across the study area at the single freshest moment of each water year, with every tow overlaid. The date for each panel is the day of minimum daily salinity at the westernmost monitoring station in the study area (USGS 11455820, Carquinez Strait at Carquinez Bridge near Crockett). The field is interpolated from 14 continuous conductance stations (triangles) by inverse-distance weighting on *in-water* distance — distances are computed through the channel network on a 100 m water-only grid built from the TIGER/Line hydrography, so influence propagates along sloughs and channels rather than across land. Salinity is shown as a log-scaled colour field; coloured lines are the three salinity values that enclose 70%, 96% and 99.5% of all juvenile Chinook caught in the two surveys combined (0.1, 1 and 6 psu respectively; pooled across years, weighted by fish). Catch is plotted as filled circles scaled to the number of fish; zero-catch tows are crosses. An alternative rendering carrying the full set of salinity isolines rather than the three catch-enclosing ones (`sal_salinity_contour_catch_maps_topo`) is available but adds little: the interpolated field is smooth enough that the extra contours are sparse.
+
+```{r fig-s2, fig.cap="Figure S2. Salinity field across the study area at the freshest moment of each water year, with every tow overlaid.", out.width="100%"}
+fig("sal_salinity_contour_catch_maps")
+```
+
+Two caveats are drawn on the figure. The dashed line marks the westernmost monitoring station: west of it the field is extrapolated, and that region is washed out, because no station in Carquinez Strait or San Pablo Bay operated during the study years (the San Pablo Bay and Napa River conductance stations both ended in 2005). And because each panel is a single day — the freshest day of its year — the envelopes shown are the *maximum* seaward extent of low-salinity water in that year, not the condition at the time of any particular tow.
+
+**Table S4. Extent of the low-salinity envelope at the freshest moment of each water year.** Area is the mapped water area at or below the threshold; "seaward limit" is the most westerly longitude it reached; "tows inside" and "fish inside" are the percentages of that year's tows and catch falling within the envelope.
+
+| WY | date | water ≤ 1 psu (km²) | % of mapped water ≤ 1 psu | seaward limit of ≤ 1 psu | % tows inside | % fish inside | fish that year |
+|---|---|---|---|---|---|---|---|
+| 2017 | 14 Feb 2017 | **521** | **100.0** | beyond the map | 97.5 | 98.8 | 259 |
+| 2018 | 13 Apr 2018 | 187 | 35.9 | −122.17° (Benicia) | 72.1 | 37.5 | 8 |
+| 2019 | 20 Feb 2019 | **521** | **100.0** | beyond the map | 88.2 | 77.2 | 149 |
+| 2020 | 30 Jan 2020 | 54 | 10.4 | −121.91° (Van Sickle Is.) | 22.6 | 0.0 | 1 |
+| 2021 | 17 Feb 2021 | 27 | 5.2 | −121.87° (Van Sickle Is.) | 9.0 | 0.0 | 2 |
+
+The ordering is almost perfectly monotone. In WY2017 and WY2019 — the two years that between them produced 408 of the 419 fish — the *entire* mapped estuary, Carquinez Strait included, sat at or below 1 psu on the freshest day (maximum 0.2 and 0.4 psu anywhere in view). No 1 psu or 6 psu contour appears in those panels because no water in the study area was that salty. In WY2020 and WY2021 the same envelope had shrunk to 54 and 27 km², confined upstream of Van Sickle Island, covering 5–10% of the mapped water and containing none of the three fish caught in those two years. WY2018 is intermediate in both respects.
+
+This is the transport argument in map form, and it also shows why the salinity coefficient cannot be read as habitat selection. The fish are inside the fresh envelope in every year — but in the years when they were numerous the envelope was the whole estuary, so "inside the fresh water" carried no spatial information at all. There was nowhere else for a fish in this study area to be. In the years when the envelope was small and a genuine choice between fresh and saline water existed within the sampled domain, outflow had not delivered any fish to make it.
+
+### Regional structure
+
+**Table S5. EDSM tows, catch and mean salinity by region and water year.** Regions are defined by longitude: San Pablo Bay and seaward (≤ −122.25°), Carquinez Strait (−122.25° to −122.10°), Suisun Bay and the Delta (> −122.10°). Distance along channel is essentially a longitude coordinate here (*r* = −0.991).
+
+| WY | San Pablo tows / fish / salinity | Carquinez tows / fish / salinity | Suisun–Delta tows / fish / salinity |
+|---|---|---|---|
+| 2017 | 110 / 3 / 1.59 | 139 / 81 / 0.32 | 355 / 175 / 0.17 |
+| 2018 | 161 / 0 / 18.09 | 113 / 0 / 11.15 | 705 / 1 / 4.00 |
+| 2019 | 167 / 8 / 11.23 | 132 / 3 / 12.44 | 671 / 71 / 2.52 |
+| 2020 | 128 / 0 / 24.97 | 134 / 0 / 17.29 | 780 / 0 / 5.35 |
+| 2021 | 79 / 0 / 24.83 | 83 / 0 / 18.40 | 484 / 1 / 8.84 |
+
+EDSM placed 15.2% of its tows in San Pablo Bay and seaward; TPS placed 2.8%. The difference matters: EDSM sampled the saline, seaward portion of the estuary heavily in every year, including the years when outflow never delivered fish there, and those tows constitute most of the apparent "salinity effect".
+
+**The confound in one comparison.** At Carquinez Strait, effort was almost identical in WY2017 and WY2019 (139 vs 132 tows), and catch differed nearly tenfold:
+
+| | tows | fish | % tows with catch | mean salinity | mean Secchi (cm) | mean 30-d outflow (m³ s⁻¹) |
+|---|---|---|---|---|---|---|
+| Carquinez WY2017 | 139 | 81 | 12.9 | 0.32 | 26.9 | 6,015 |
+| Carquinez WY2019 | 132 | 3 | 1.5 | 12.44 | 49.8 | 993 |
+
+The same place, the same gear, the same effort — and outflow, salinity and clarity all change together. No statistical adjustment applied to these data can attribute the catch difference to one of the three.
+
+**Fish arrive with the fresh water.** All seven positive EDSM tows in San Pablo Bay in WY2019 occurred in March, during outflow pulses of 2,776–3,672 m³ s⁻¹ against a WY2019 annual mean of 1,423 m³ s⁻¹. Salinity at those tows ranged 0.67–7.54 psu (mean 3.71) against a mean of 11.56 psu at the 160 zero-catch San Pablo tows that year. Fish appeared in the seaward region precisely when the pulse that carried them had freshened it.
+
+**Table S6. EDSM WY2019 catch by salinity bin** — the single year that carries most of the within-year identification of a salinity effect.
+
+| salinity (psu) | tows | positive tows | fish | % positive | mean dist. downstream (km) | mean Secchi (cm) |
+|---|---|---|---|---|---|---|
+| < 0.5 | 370 | 43 | 65 | 11.62 | 14.0 | 30.1 |
+| 0.5–2 | 129 | 6 | 9 | 4.65 | 17.8 | 36.5 |
+| 2–6 | 154 | 6 | 7 | 3.90 | 23.5 | 45.4 |
+| 6–12 | 147 | 1 | 1 | 0.68 | 27.7 | 52.4 |
+| > 12 | 170 | 0 | 0 | 0.00 | 39.9 | 61.9 |
+
+Catch declines monotonically with salinity — but distance downstream and Secchi depth rise monotonically along the identical gradient. The three covariates are one axis in these data, and that axis is the estuary's longitudinal structure under a given flow regime.
+
+### Correlation structure
+
+Within-year correlations between salinity and distance downstream run 0.465–0.707 (EDSM WY2017 0.465, EDSM WY2019 0.596, TPS WY2018 0.707, TPS WY2019 0.594). Salinity and Secchi correlate at 0.419 (EDSM) and 0.139 (TPS). Salinity and 30-day outflow correlate at −0.417 (EDSM) and −0.500 (TPS) — essentially the same as Secchi's correlation with outflow (−0.423 and −0.219). In the *tow* data, then, salinity is not more "outflow-contaminated" than Secchi. The continuous monitoring records in Table S3 show why that comparison is misleading: the tow data sample a few hundred days scattered across five seasons, and at that sampling density the slow component that distinguishes salinity from turbidity is not resolved. What differs between the two covariates is how the two surveys respond and how quickly each relaxes after a pulse, not their raw correlation with flow.
+
+## S*n*.4 Models fitted
+
+Covariates were screened the same way throughout: a candidate water-quality variable was added to the best-performing landscape model and evaluated against it. For EDSM that backbone is fit 9, `outflow × (distance offshore + distance downstream)`; the same screen originally produced fits 10 (Secchi), 15 (dissolved oxygen) and 14 (habitat class). Salinity and temperature were screened identically (fits 22 and 23). Because salinity cleared that screen and temperature did not, salinity was then crossed back against the Secchi-bearing backbones (fits 24–26), mirroring the crossing applied to Secchi in fits 17–21.
+
+Predictive performance for EDSM uses grouped 5-fold cross-validation by `StationCode` (1,005 stations, folds of 872/837/842/838/852 tows), required because EDSM re-tows stations and the models carry a `(1 | StationCode)` random intercept. TPS uses PSIS-LOO with moment matching. Model weights are stacking weights computed over the full set in each case. All models carry `offset(log(Volume))`, `s(water_year_day)`, and negative-binomial errors; EDSM models additionally carry `(1 | StationCode)`.
+
+**New EDSM models**
+
+| fit | fixed effects |
+|---|---|
+| 22 | outflow × (dist. offshore + dist. downstream) + **salinity** |
+| 23 | outflow × (dist. offshore + dist. downstream) + **temperature** |
+| 24 | outflow + dist. downstream + Secchi + **salinity** |
+| 25 | outflow × dist. downstream + Secchi + **salinity** |
+| 26 | outflow × (dist. offshore + dist. downstream) + Secchi + **salinity** |
+| 27 | as fit 24, + **factor(water year)** — diagnostic only, see S*n*.5 |
+
+**New TPS models**
+
+| fit | fixed effects |
+|---|---|
+| 14 | outflow × dist. offshore + dist. downstream + **salinity** |
+| 15 | outflow × dist. offshore + dist. downstream + edge type + **salinity** |
+| 16 | outflow × dist. offshore + dist. downstream + edge type + Secchi + **salinity** |
+| 17 | as fit 16, + **factor(water year)** — diagnostic only, see S*n*.5 |
+
+Fits 17 and 27 are reported in this appendix only. They are not members of the candidate sets from which stacking weights were computed, and they are not used anywhere in the main text.
+
+## S*n*.5 Results
+
+### Salinity and temperature coefficients
+
+**Table S7. Salinity and temperature coefficients (posterior mean, 95% credible interval), standardised predictors.**
+
+| survey | fit | other water-quality terms | salinity | temperature |
+|---|---|---|---|---|
+| EDSM | 22 | — | **−2.62 (−3.92, −1.48)** | — |
+| EDSM | 23 | — | — | −0.25 (−0.79, 0.29) |
+| EDSM | 24 | Secchi | −0.97 (−2.24, 0.09) | — |
+| EDSM | 25 | Secchi | −1.16 (−2.47, 0.02) | — |
+| EDSM | 26 | Secchi | −1.16 (−2.45, −0.08) | — |
+| TPS | 14 | — | −1.00 (−2.50, 0.19) | — |
+| TPS | 15 | edge type | −0.79 (−2.28, 0.29) | — |
+| TPS | 16 | edge type, Secchi | −0.79 (−2.37, 0.33) | — |
+
+Salinity is consistently negative, as the transport mechanism predicts. Its magnitude in EDSM is more than halved as soon as Secchi depth is admitted (−2.62 → −0.97/−1.16/−1.16), and the interval then includes or barely excludes zero. Secchi's own coefficient is unaffected by salinity's presence (−2.12 to −2.15 without, −1.88 to −1.95 with), so the dependence runs one way: salinity partly duplicates Secchi, not the reverse. Temperature shows no effect in any specification.
+
+### Effect on the landscape covariates
+
+**Table S8. Landscape coefficients with and without salinity, within matched model pairs.**
+
+| survey | pair | outflow | dist. downstream | Secchi |
+|---|---|---|---|---|
+| EDSM | fit 9 → **fit 22** (no Secchi) | 1.49 → **0.87** | −0.57 → **+0.39** | — |
+| EDSM | fit 19 → **fit 24** | 1.05 → 0.92 | −0.86 → −0.69 | −2.12 → −1.95 |
+| EDSM | fit 21 → **fit 25** | 1.06 → 0.88 | −0.76 → −0.44 | −2.12 → −1.88 |
+| EDSM | fit 10 → **fit 26** | 1.06 → 0.88 | −0.78 → −0.44 | −2.15 → −1.91 |
+| TPS | fit 0 → **fit 14** | 1.68 → 1.49 | −0.65 → −0.53 | — |
+
+The contrast between the first row and the rest is informative. In the one model with no other water-quality covariate (fit 22), adding salinity cuts the outflow coefficient by 42% and reverses the sign of distance downstream — salinity substitutes wholesale for the spatial structure. In the models that also contain Secchi — which are the models that carry the predictive weight — the same addition moves outflow by 12–17% and distance downstream by 20–44%, leaving every sign intact; the outflow and Secchi intervals stay well clear of zero, while the distance-downstream interval widens to span zero in fits 25 and 26.
+
+### Predictive performance
+
+**Table S9. Change in expected log predictive density from adding a covariate** (paired difference on the pointwise ELPD and its standard error; EDSM grouped 5-fold CV by station). Each block holds the backbone fixed and adds one term, so the rows within a block are directly comparable.
+
+*(a) One water-quality covariate added to the same landscape backbone (fit 9)*
+
+| comparison | ΔELPD | SE | ratio |
+|---|---|---|---|
+| fit 10 vs 9 — **Secchi** alone | **+58.90** | 9.39 | 6.3 |
+| fit 22 vs 9 — **salinity** alone | **+24.46** | 4.82 | 5.1 |
+| fit 26 vs 9 — Secchi *and* salinity | +60.82 | 9.64 | 6.3 |
+| fit 23 vs 9 — **temperature** alone | −3.93 | 1.82 | −2.2 |
+
+*(b) The mirror: each of the two covariates added when the other is already present*
+
+| comparison | ΔELPD | SE | ratio |
+|---|---|---|---|
+| fit 26 vs 22 — **Secchi** added, salinity already present | **+36.36** | 7.39 | 4.9 |
+| fit 26 vs 10 — **salinity** added, Secchi already present | **+1.92** | 1.86 | 1.0 |
+| fit 25 vs 21 — salinity added to a Secchi model | +4.01 | 1.80 | 2.2 |
+| fit 24 vs 19 — salinity added to the best model | +1.48 | 1.58 | 0.9 |
+
+*(c) Distance downstream, for reference, in four covariate contexts*
+
+| comparison | ΔELPD | SE | ratio |
+|---|---|---|---|
+| fit 2 vs 1 — dist. downstream added to outflow alone | +14.22 | 5.08 | 2.8 |
+| fit 19 vs 17 — added to outflow + Secchi | +25.49 | 7.47 | 3.4 |
+| fit 9 vs 6 — added (interacted) to outflow × dist. offshore | +9.19 | 5.15 | 1.8 |
+| fit 10 vs 20 — added (interacted) to outflow × dist. offshore + Secchi | +20.01 | 7.49 | 2.7 |
+
+Block (a) answers the natural first question — what does each water-quality covariate buy on an identical backbone? Secchi buys 2.4 times what salinity buys, and the two together buy barely more than Secchi alone (+60.82 vs +58.90).
+
+Block (b) is the decisive comparison, and it is strongly asymmetric. Adding Secchi to a model that already contains salinity improves prediction by **36.36 ± 7.39**. Adding salinity to a model that already contains Secchi improves it by **1.92 ± 1.86** — a nineteen-fold difference, with the salinity gain at a ratio of 1.0, and the smallest version of it (fit 24 vs 19, +1.48 ± 1.58) likewise indistinguishable from nothing. Salinity is worth a great deal when it is the only water-quality covariate available and almost nothing once Secchi is present. Secchi is worth a great deal in either case. The two are not symmetric competitors: salinity is close to a degraded copy of Secchi, and the reverse is not true.
+
+Block (c) is included because distance downstream is the covariate most often suspected of being redundant with salinity. It is not: it buys a well-determined improvement in every context tested, including when Secchi is already in the model (+25.49 ± 7.47).
+
+The best EDSM model overall is fit 24 (ELPD −592.32), but it exceeds fit 19 (−593.80) by 1.48 ± 1.58; fits 24, 19 and 25 (−593.86) are not separable.
+
+**Figure S3** (`sal_model_comparison_edsm_kfold_lines`) and **Figure S4** (`sal_model_comparison_tps_wq_looic_lines`) show the full ranked model sets with their covariate composition and stacking weights.
+
+```{r fig-s3, fig.cap="Figure S3. EDSM model set ranked by grouped 5-fold ELPD, with covariate composition and stacking weights.", out.width="100%"}
+fig("sal_model_comparison_edsm_kfold_lines")
+```
+
+```{r fig-s4, fig.cap="Figure S4. TPS model set ranked by PSIS-LOO, with covariate composition and stacking weights.", out.width="100%"}
+fig("sal_model_comparison_tps_wq_looic_lines")
+```
+
+### Adding a water-year factor
+
+Section 1 argues that a water-year factor should not be included because outflow's effect is itself largely between-year. Two diagnostic fits test what happens if it is added anyway: TPS fit 17 (fit 16 + `factor(water_year)`) and EDSM fit 27 (fit 24 + `factor(water_year)`).
+
+**Table S10. Coefficients with and without a water-year factor.** Posterior mean (95% credible interval), standardised predictors.
+
+*TPS: fit 16 → fit 17*
+
+| coefficient | fit 16 | fit 17 (+ year) |
+|---|---|---|
+| outflow (30-d) | 1.59 (1.06, 2.16) | **2.03 (1.31, 2.81)** |
+| dist. offshore | −0.70 (−1.94, 0.28) | −0.41 (−1.61, 0.58) |
+| dist. downstream | −0.76 (−1.22, −0.33) | −0.81 (−1.30, −0.35) |
+| Secchi | −0.27 (−0.76, 0.15) | −0.19 (−0.71, 0.28) |
+| **salinity** | **−0.79 (−2.37, 0.33)** | **−0.79 (−2.48, 0.52)** |
+| outflow × dist. offshore | 0.31 (−0.14, 0.87) | 0.16 (−0.28, 0.72) |
+| year 2019 (vs 2018) | — | −2.11 (−3.95, −0.33) |
+| year 2020 (vs 2018) | — | −1.81 (−5.12, 0.92) |
+| year 2021 (vs 2018) | — | −1.35 (−4.34, 1.19) |
+
+ELPD: fit 16 = −163.01 (SE 22.11); fit 17 = −163.92 (SE 22.64); paired ΔELPD = **−0.91 ± 3.13**. The year factor buys nothing predictively.
+
+The salinity coefficient is unchanged to two decimal places (−0.79 either way) and its interval widens slightly. Secchi and distance downstream are likewise unchanged. The one term that moves is outflow, and it moves *upward*, from 1.59 to 2.03, with the interval still well clear of zero. The reason is visible in the year coefficients: WY2019 is both the high-outflow year and the high-catch year, and when the year factor is allowed to absorb the WY2019 baseline (−2.11), outflow is re-identified from the within-season flow pulses, where its association with catch is steeper. In TPS, therefore, the year factor does not dismantle the outflow estimate — TPS sampling was concentrated during pulses, so a substantial part of its outflow signal is within-year — and it does nothing whatever for salinity, which remains exactly as unidentifiable as before.
+
+*EDSM: fit 24 → fit 27*
+
+| coefficient | fit 24 | fit 27 (+ year) |
+|---|---|---|
+| outflow (30-d) | 0.92 (0.62, 1.26) | **0.66 (0.03, 1.28)** |
+| dist. downstream | −0.69 (−1.08, −0.30) | −0.77 (−1.15, −0.39) |
+| Secchi | −1.95 (−2.54, −1.35) | **−1.74 (−2.38, −1.12)** |
+| **salinity** | **−0.97 (−2.24, 0.09)** | **−0.17 (−1.43, 0.88)** |
+| year 2018 (vs 2017) | — | −2.11 (−4.35, 0.00) |
+| year 2019 (vs 2017) | — | 0.00 (−1.18, 1.23) |
+| year 2020 (vs 2017) | — | −3.18 (−5.77, −0.90) |
+| year 2021 (vs 2017) | — | −1.82 (−4.26, 0.47) |
+
+ELPD: fit 24 = −592.32 (SE 42.08); fit 27 = −582.30 (SE 41.75); paired ΔELPD = **+10.02 ± 2.92**. Unlike TPS, the year factor does improve EDSM prediction.
+
+That improvement is worth stating plainly, because it is the strongest version of the objection to our specification — and it does not survive inspection as an argument for including year. A year factor predicts EDSM catch well for a mundane reason: three of the five years produced essentially no fish (1, 0 and 1 fish in WY2018, WY2020 and WY2021), so four indicator variables can switch those years off wholesale, which no continuous covariate can do as efficiently. What the factor buys in prediction it takes directly out of the quantities the study exists to estimate. This is a prediction-versus-inference trade-off, not evidence that outflow does not matter: the between-year contrast that the year factor consumes *is* the outflow signal, and a model that spends it on five arbitrary indicators can no longer say anything about flow. It is also why the year factor cannot be used to rescue salinity — salinity's estimate does not become better identified when year is added, it collapses to −0.17 (−1.43, 0.88).
+
+EDSM behaves exactly as Section 1 predicts, and exactly opposite to TPS. Adding the year factor cuts the outflow coefficient by 28% and drags its lower bound to the edge of zero (0.03), and it reduces the salinity coefficient by 82%, from −0.97 to −0.17, leaving an estimate centred almost on nothing. Meanwhile distance downstream is untouched (−0.69 → −0.77) and Secchi survives with its interval still clearly excluding zero (−1.95 → −1.74).
+
+That split is the whole argument in a single fit. Outflow and salinity are the two covariates whose EDSM signal is carried mainly by the contrast between water years, so a year factor competing for the same variation guts them both. Distance downstream and Secchi depth are identified within years, so a year factor costs them almost nothing. This is why a year term cannot be used to disentangle salinity from outflow: it does not separate the two, it removes them together.
+
+It is also why the year coefficients themselves should not be over-read. WY2019 sits at 0.00 against WY2017 — indistinguishable — while WY2020, in which EDSM caught no fish in 1,042 tows, is pushed to −3.18 and is bounded only by the normal(0, 2.5) prior. Three of the five year levels are at or near complete separation.
+
+
+### Model weights
+
+Over the 27-model EDSM set, salinity-bearing models take 43.1% of the stacking weight (fit 26, 0.183; fit 22, 0.106; fit 24, 0.091; fit 25, 0.051). Over the 17-model TPS set they take 25.0% (fit 15, 0.180; fit 14, 0.070; fit 16, 0.000). The temperature model takes 0.000.
+
+Stacking weights proved unstable to the composition of the candidate set. Adding fit 22 alone to fits 0–21 collapsed fit 21 from 0.215 to 0.000 while fit 22 took 0.347; adding fits 23–26 then cut fit 22 to 0.106 and gave fit 26 0.183. The coefficients themselves did not move correspondingly. This instability reflects the redundancy between salinity and Secchi: the mixture substitutes one for the other rather than accumulating evidence for both, and it is a further reason not to read model weights as evidence about salinity.
+
+**Table S11. Model-averaged (stacked) coefficients, EDSM.** The *inclusion* columns are the conventional model-averaged estimate: draws are sampled from each model in proportion to its stacking weight, and a model that does not contain the covariate contributes an exact zero. The *conditional* columns restrict the mixture to the models that do contain the covariate, with their weights renormalised. "Weight in" is the total stacking weight carried by those models, and is what makes the two columns differ.
+
+*27-model set (salinity models included)*
+
+| coefficient | weight in | models | inclusion estimate | conditional estimate |
+|---|---|---|---|---|
+| outflow | 0.988 | 26 of 27 | 1.00 (0.58, 1.57) | 1.01 (0.61, 1.57) |
+| dist. downstream | 0.872 | 20 of 27 | −0.46 (−1.15, 0.59) | −0.53 (−1.16, 0.62) |
+| dist. offshore | 0.594 | 18 of 27 | −0.09 (−0.60, 0.31) | −0.15 (−0.67, 0.38) |
+| Secchi | 0.796 | 12 of 27 | −1.62 (−2.65, 0.00) | −2.02 (−2.68, −1.38) |
+| salinity | 0.431 | 4 of 27 | −0.64 (−3.06, 0.00) | −1.47 (−3.44, −0.06) |
+| temperature | 0.000 | 1 of 27 | 0.00 (0.00, 0.00) | −0.25 (−0.79, 0.29) |
+
+*22-model set (fits 0–21; the set reported in the main text, before salinity and temperature were tested)*
+
+| coefficient | weight in | models | inclusion estimate | conditional estimate |
+|---|---|---|---|---|
+| outflow | 0.996 | 21 of 22 | 1.14 (0.75, 1.68) | 1.14 (0.76, 1.69) |
+| dist. downstream | 0.838 | 15 of 22 | −0.63 (−1.19, 0.00) | −0.75 (−1.21, −0.30) |
+| dist. offshore | 0.373 | 15 of 22 | 0.00 (−0.44, 0.37) | 0.00 (−0.63, 0.47) |
+| Secchi | 0.777 | 9 of 22 | −1.62 (−2.68, 0.00) | −2.08 (−2.72, −1.48) |
+
+**How to read the zero bounds.** An interval bound of exactly 0.00 does *not* mean the covariate was absent from every weighted model. It means the opposite is only partly true: the covariate is in some weighted models and not in others, and where the weight on the models *lacking* it exceeds 2.5%, the point mass those models contribute at zero reaches the 2.5th or 97.5th percentile and the bound lands on zero. The other bound comes from the models that do contain the covariate. Salinity, for example, sits in four models holding 43.1% of the weight; the remaining 56.9% contributes an exact zero, which puts the upper bound of the inclusion interval at 0.00 while the lower bound, −3.06, comes from those four models. The conditional column shows what those four models alone say: −1.47 (−3.44, −0.06).
+
+The two columns answer different questions, and both are worth reporting. The inclusion column answers "what is the expected effect of this covariate, averaging over the uncertainty about whether it belongs in the model at all?" The conditional column answers "given a model that includes it, what is its effect?" The gap between them is a measure of how equivocal the model set is about the covariate — large for salinity (−0.64 vs −1.47), small for outflow (1.00 vs 1.01), which is in essentially every model.
+
+**Comparison across the two sets.** Adding the salinity models moves the model-averaged outflow estimate from 1.14 to 1.00, with heavily overlapping intervals, and leaves the model-averaged Secchi estimate unchanged at −1.62. Distance downstream moves from −0.63 to −0.46 and distance offshore remains indistinguishable from zero in both. Nothing in the ensemble is qualitatively different.
+
+A caution on reading these numbers too finely: if instead of the original 22-model set one uses a 23-model set that retains the temperature model (fit 23) while dropping only the four salinity models, the model-averaged Secchi estimate falls to −1.06 (−2.60, 0.00) and outflow rises to 1.22 (0.70, 1.74). Fit 23 carries zero weight in that reduced set, as it does in the 27-model set — it is 3.93 ELPD *worse* than its own backbone (Table S9a) — yet merely adding it to the candidates moves the weight on Secchi-bearing models from 0.777 to 0.513, shifting it to Secchi-free landscape models. This is the same instability documented above, and it is a reason to read stacking weights as a property of the candidate set rather than as evidence about any one covariate.
+
+**Figure S5** (`sal_combined_TPS_EDSM_butterfly_forest_alt4_kfold`) and **Figure S6** (`sal_combined_TPS_EDSM_conditional_effects_origscale_kfold`) reproduce the main-text coefficient and conditional-effect figures with the salinity models included in the stacked ensemble.
+
+```{r fig-s5, fig.cap="Figure S5. Main-text coefficient forest reproduced with the salinity models included in the stacked ensemble.", out.width="100%"}
+fig("sal_combined_TPS_EDSM_butterfly_forest_alt4_kfold")
+```
+
+```{r fig-s6, fig.cap="Figure S6. Main-text conditional effects reproduced with the salinity models included in the stacked ensemble.", out.width="100%"}
+fig("sal_combined_TPS_EDSM_conditional_effects_origscale_kfold")
+```
+
+
+## S*n*.6 Discussion and conclusion
+
+**Including salinity does not change the conclusions of the paper.** Across every model pair that also contains Secchi depth — the models that carry essentially all of the predictive weight — adding salinity shifts the outflow coefficient by 12–17% and leaves its credible interval well clear of zero, shifts distance downstream without changing its sign, and leaves Secchi effectively untouched. The model-averaged outflow estimate moves from 1.14 to 1.00, with overlapping intervals, and the model-averaged Secchi estimate does not move at all (−1.62 either way). No qualitative statement in the main text depends on whether salinity is in the candidate set.
+
+**The salinity coefficient itself cannot be interpreted.** The negative estimate is exactly what the transport mechanism predicts in the absence of any behavioural response: outflow carries parr seaward and freshens the water they are carried into, so parr are found in fresh water whether or not they prefer it. Three features of these data make the two explanations empirically indistinguishable. First, in the years that produced most of the catch the salinity gradient across the sampled domain largely collapsed (EDSM WY2017 within-year SD 0.95 psu; TPS WY2019, 1.48 psu), leaving little contrast against which a preference could be detected. Second, in the years with a strong salinity gradient, outflow was too low to deliver fish to the saline regions at all, so the saline tows are uninformative about habitat choice — they record absence of delivery, not avoidance. Third, where both fish and saline water were present within the same year, they were separated along a single estuarine axis on which salinity, distance downstream and water clarity all move together (Table S6). Figure S2 makes the first two of these points geographically explicit: at its freshest moment WY2017 and WY2019 had *no* water in the entire study area above 0.4 psu, so being caught in fresh water conveyed no information about where a fish had chosen to be, while in WY2020 and WY2021 the water below 1 psu had contracted to 27–54 km² upstream of Van Sickle Island and contained none of the three fish taken in those years. The matched comparison makes the same point numerically: the matched Carquinez comparison between WY2017 and WY2019 differs simultaneously in outflow (6,015 vs 993 m³ s⁻¹), salinity (0.32 vs 12.44 psu) and Secchi (26.9 vs 49.8 cm), with effort held nearly constant. The one episode in which parr did reach the seaward region under measurable salinity — San Pablo Bay in March 2019 — occurred during outflow pulses that had freshened it, reinforcing rather than breaking the coupling.
+
+Adding a water-year factor does not resolve this, and we tested it rather than asserting it. In TPS the year factor leaves the salinity coefficient literally unchanged while buying no predictive improvement (Table S10). The non-identifiability is a property of the estuary's physics as sampled over four to five years, not of the model specification.
+
+**Secchi depth is partially separable, and three lines of evidence separate it.** Turbidity is also raised by outflow, and on its own that would leave Secchi open to the same objection.
+
+*First, the two variables operate on different timescales.* After the largest flow pulse of a water year, turbidity returns half-way to its pre-pulse level within three days in the median station-year and within five days in every station-year observed; salinity takes a median of 15.5 days and, in wet years, as long as 105 (Table S2). Over the full record, outflow explains 79–91% of the variation in salinity but only 12–37% of the variation in turbidity, and water year explains 39–48% of salinity against 4–15% of turbidity (Table S3). Water clarity therefore varies substantially *within* a season at a fixed location, which is exactly the variation a habitat-selection effect needs and exactly the variation salinity does not retain.
+
+*Second, and decisively, the surveys disagree.* In EDSM, which fishes mid-channel, Secchi depth carries a large and well-determined effect (−1.88 to −2.17, interval excluding zero in every one of the twelve specifications in fits 0–26 that contain it). In TPS, which fishes the channel margins, the same covariate is indistinguishable from zero in every specification (−0.19 to −0.42, every interval spanning zero), even though the two surveys sample the same estuary, the same water years and the same flow regime. The within-year association shows the same asymmetry: controlling for distance downstream, the partial correlation between catch and Secchi is −0.23 and −0.22 in the two EDSM catch years, but +0.07 and −0.10 in the two TPS catch years. A covariate that was merely re-expressing outflow would behave identically in both surveys, because both experienced the same outflow. That it does not is consistent with juvenile salmon occupying the open channel only while the water is turbid and moving to the vegetated and structured margins as it clears — where the margin survey continues to catch them across the full range of clarity.
+
+*Third, the predictive asymmetry runs the same way.* Secchi added to a model that already contains salinity is worth +36.36 ± 7.39 in cross-validated ELPD; salinity added to a model that already contains Secchi is worth +1.92 ± 1.86 (Table S9b). Whatever salinity contributes is almost entirely contained in Secchi, while most of what Secchi contributes is not contained in salinity.
+
+Salinity shows no such asymmetry between surveys: its coefficient is similar in both (EDSM −0.97 to −1.16 with Secchi present; TPS −0.79 to −1.00), which is what a shared, outflow-driven spatial marker should look like.
+
+**Conclusion.** Salinity was tested systematically, is consistently negative, and is unidentifiable. We therefore present the main analysis without it, report its full exploration here, and refrain from any claim — positive or negative — about salinity as a control on juvenile Chinook habitat selection in this system. Water temperature was tested on the same backbone and showed no effect.
+
+---
+
+## References to add
+
+- Dixon, W.J. 1960. Simplified estimation from censored normal samples. *Annals of Mathematical Statistics* 31:385–391.
+- Fofonoff, N.P., and R.C. Millard Jr. 1983. Algorithms for computation of fundamental properties of seawater. *UNESCO Technical Papers in Marine Science* 44. UNESCO, Paris.
+- Kelley, D., and C. Richards. 2024. *oce: Analysis of Oceanographic Data*. R package.
+- Tukey, J.W. 1962. The future of data analysis. *Annals of Mathematical Statistics* 33:1–67.
+- UNESCO. 1981. *Background papers and supporting data on the Practical Salinity Scale 1978.* UNESCO Technical Papers in Marine Science 37. UNESCO, Paris.
+- California Department of Water Resources. California Data Exchange Center (CDEC). https://cdec.water.ca.gov — stations DTO, CLL, BDL, PCT, MRZ, MAL, GZL, HUN, RYC, HON, ANC, SSI, RIV; accessed 15 November 2026.
+- U.S. Geological Survey. National Water Information System. https://waterdata.usgs.gov — sites 11455820, 11455780, 11455508; accessed 15 November 2026.
+- U.S. Census Bureau. TIGER/Line areal hydrography. (Water-only grid used for the in-water interpolation in Figure S2.)

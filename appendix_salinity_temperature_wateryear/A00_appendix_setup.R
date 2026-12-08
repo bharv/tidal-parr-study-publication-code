@@ -40,7 +40,7 @@ WEB         <- "data/web_downloads"                 # 00_data/00_download_web_da
 DERIVED     <- "data/derived_appendix"              # intermediate tables built here
 
 # Appendix figures (all prefixed sal_)
-OUT_APPX    <- "output_figs_appendix"
+OUT_APPX    <- "appendix_salinity_temperature_wateryear/figs"
 
 for (d in c(DERIVED, OUT_APPX)) dir.create(d, recursive = TRUE, showWarnings = FALSE)
 

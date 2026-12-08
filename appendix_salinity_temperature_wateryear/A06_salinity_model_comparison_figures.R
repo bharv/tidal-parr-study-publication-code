@@ -14,8 +14,8 @@
 #          fit_edsm0-26_catch_kfold5_station_comparisons.csv (A05);
 #          fits_tps_wq_Vfix/fit_tps_wq0..16.rds (their $criteria$loo) and
 #          fit_tps_wq0-16_catch_looic_comparisons.csv (A03)
-# Outputs: output_figs_appendix/sal_model_comparison_edsm_kfold_lines.{pdf,tiff,png}
-#          output_figs_appendix/sal_model_comparison_tps_wq_looic_lines.{pdf,tiff,png}
+# Outputs: appendix_salinity_temperature_wateryear/figs/sal_model_comparison_edsm_kfold_lines.{pdf,tiff,png}
+#          appendix_salinity_temperature_wateryear/figs/sal_model_comparison_tps_wq_looic_lines.{pdf,tiff,png}
 # Cost   : ~1 min (reads the 17 TPS fits one at a time for their LOO objects).
 # =============================================================================
 

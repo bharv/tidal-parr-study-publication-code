@@ -23,7 +23,7 @@
 #   4. Figure S2, TPS vs EDSM symbols (clean + topo)
 #   5. envelope statistics (area / westward reach of each contour, % tows & fish inside)
 #   6. % of fish at or below each threshold, by survey
-# (intermediates in data/derived_appendix/, figures in output_figs_appendix/sal_*)
+# (intermediates in data/derived_appendix/, figures in appendix_salinity_temperature_wateryear/figs/sal_*)
 #
 # Inputs: data/web_downloads/salinity_field/{cdec,usgs_monthly}/ (A01),
 #         data/spatial/delta_hydro_tiger.rds, data/tow_12_6_tps_wq_nona.csv,

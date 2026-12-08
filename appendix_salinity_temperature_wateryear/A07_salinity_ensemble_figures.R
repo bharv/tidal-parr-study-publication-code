@@ -19,8 +19,8 @@
 # EDSM salinity is back-transformed to psu with the mean/SD of the CORRECTED
 # salinity (EDSM_SALFIX, data/tow_12_6_edsm_wq_salfix_v7.4.csv), never the original column.
 #
-# Outputs: output_figs_appendix/sal_combined_TPS_EDSM_conditional_effects_origscale_kfold.*
-#          output_figs_appendix/sal_combined_TPS_EDSM_butterfly_forest_alt4_kfold.*
+# Outputs: appendix_salinity_temperature_wateryear/figs/sal_combined_TPS_EDSM_conditional_effects_origscale_kfold.*
+#          appendix_salinity_temperature_wateryear/figs/sal_combined_TPS_EDSM_butterfly_forest_alt4_kfold.*
 # =============================================================================
 
 source("appendix_salinity_temperature_wateryear/A00_appendix_setup.R")

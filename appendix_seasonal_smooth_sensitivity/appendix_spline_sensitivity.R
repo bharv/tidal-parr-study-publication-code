@@ -1,5 +1,5 @@
 ## Regenerate the s(water_year_day) sensitivity analysis and save its outputs:
-##   output_figs_appendix/appendix_spline_k_comparison.png  (figure)
+##   appendix_seasonal_smooth_sensitivity/figs/appendix_spline_k_comparison.png  (figure)
 ##   cache/appendix_spline_sensitivity.rds                  (smooths + stats + loo table)
 ## Run from the REPOSITORY ROOT (the folder holding the .Rproj), e.g.
 ##   Rscript appendix_seasonal_smooth_sensitivity/appendix_spline_sensitivity.R
@@ -8,7 +8,7 @@ suppressMessages({ library(tidyverse); library(brms) })
 options(mc.cores = parallel::detectCores())
 if (!length(list.files(".", pattern = "\\.Rproj$")))
   stop("Run from the repository root (the folder with the .Rproj file).")
-for (dd in c("cache", "output_figs_appendix")) dir.create(dd, showWarnings = FALSE)
+for (dd in c("cache", "appendix_seasonal_smooth_sensitivity/figs")) dir.create(dd, showWarnings = FALSE)
 
 d <- read_csv("data/tow_12_6_tps_nona.csv", show_col_types = FALSE)
 wyd_mean <- mean(d$water_year_day); wyd_sd <- sd(d$water_year_day)
@@ -64,7 +64,7 @@ p <- ggplot(sm, aes(x_raw, est)) +
   labs(x = "Water-year day", y = "Partial effect of s(water-year day) (log scale)") +
   theme_bw(base_size = 10) +
   theme(panel.grid.minor = element_blank())
-ggsave("output_figs_appendix/appendix_spline_k_comparison.png", p, width = 17.8, height = 5,
+ggsave("appendix_seasonal_smooth_sensitivity/figs/appendix_spline_k_comparison.png", p, width = 17.8, height = 5,
        units = "cm", dpi = 600)
 
 saveRDS(list(stats = stat_tbl, loo_compare = cmp, smooths = sm,
@@ -72,7 +72,7 @@ saveRDS(list(stats = stat_tbl, loo_compare = cmp, smooths = sm,
              prop_zero = mean(d$n_l_75 == 0), max_catch = max(d$n_l_75)),
         "cache/appendix_spline_sensitivity.rds")
 
-cat("\nSaved figure -> output_figs_appendix/appendix_spline_k_comparison.png\n")
+cat("\nSaved figure -> appendix_seasonal_smooth_sensitivity/figs/appendix_spline_k_comparison.png\n")
 cat("Saved cache  -> cache/appendix_spline_sensitivity.rds\n")
 print(stat_tbl); cat("\n"); print(cmp)
 cat("\nDONE\n")

@@ -14,7 +14,7 @@
 #      (days for salinity / turbidity to recover half-way after each year's
 #       largest outflow pulse)
 #   3. memory statistics + the figure     -> data/derived_appendix/cdec_stats.rds,
-#      output_figs_appendix/sal_cdec_outflow_salinity_turbidity_by_year.{pdf,tiff,png}
+#      appendix_salinity_temperature_wateryear/figs/sal_cdec_outflow_salinity_turbidity_by_year.{pdf,tiff,png}
 #      (best-fitting exponentially weighted outflow memory, between-year variance
 #       share, e-folding decorrelation time). 17.8 cm wide, 7 pt type.
 #

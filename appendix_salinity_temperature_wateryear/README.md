@@ -32,5 +32,6 @@ into these scripts. They are sourced, by chunk label, from the main-text noteboo
 `R/source_rmd_chunks.R`), so the appendix fits and figures are built exactly like the reported
 ones.
 
-Figures go to `output_figs_appendix/` (prefix `sal_`). Intermediate tables go to
-`data/derived_appendix/`.
+The appendix text is `salinity_exploration_writeup.Rmd` (knits to Word). It reads only the figures in `figs/`, no fits or data.
+
+Figures go to `appendix_salinity_temperature_wateryear/figs/` (prefix `sal_`). Intermediate tables go to `data/derived_appendix/`.
