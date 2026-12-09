@@ -259,7 +259,7 @@ if (Sys.getenv("EDSM_ONLY") == "butterfly") quit(save = "no")   # quick iteratio
 #    (90th-percentile level: out30 >= CE_HIGH_FRAC x that value; 10th/50th: within +-CE_BAND),
 #    dashed + faint ribbon outside it;
 #  - rug: those near-high-flow tows black, the rest light grey (outflow panel: plain rug);
-#  - y-limits unchanged (CE_SHARED_Y_LIMITS); a water-body bar past the top is truncated with an
+#  - y-limits EDSM_CE_YLIM (0-6 / 0-2, as the main-text WY1821 figure); a water-body bar past the top is truncated with an
 #    arrow and its upper bound printed;
 #  - "Shoal" -> "Open Shoal", "Terminal" -> "Terminal Channel".
 # =============================================================================
@@ -437,13 +437,24 @@ for (k in c("wy", "full")) {
   }
 }
 zs_wy <- z_stats_of(RUNS$wy$data); zs_full <- z_stats_of(RUNS$full$data)
+EDSM_CE_YLIM <- list(wide = c(0, 6), narrow = c(0, 2))   # was CE_SHARED_Y_LIMITS (0-15 / 0-5) until 2026-12-08
+# whole-number y ticks (0, 1, 2) on the non-outflow panels, as in the main-text figure
+plot_ce_effect_ylim <- plot_ce_effect
+plot_ce_effect <- function(effect_data, ...) {
+  p <- plot_ce_effect_ylim(effect_data, ...)
+  yl <- list(...)$y_limits
+  if (!is.null(yl) && isTRUE(all.equal(yl, EDSM_CE_YLIM$narrow)))
+    p <- p + ggplot2::scale_y_continuous(breaks = seq(yl[1], yl[2], by = 1))
+  p
+}
 ce_fig <- combined_cond_effects_plot_cached(
   tps_result = ce_wy, edsm_result = ce_full,
-  # same axis grouping and fixed limits as the TPS/EDSM figure (CE_SHARED_Y_LIMITS, defined
-  # in the notebook's ccep-cached chunk), so the panels can be read against each other
+  # same axis grouping and limits as the main-text WY2018-2021 TPS/EDSM figure (0-6 outflow,
+  # 0-2 otherwise; WY_WIDE_YLIM / WY_NARROW_YLIM_FIXED in scripts/wy2018_2021/wy1821_notebook.R),
+  # so the panels can be read against it. Bands past the top are clipped (arrow on water body).
   wide_y_params = "b_out30_z",
   narrow_y_params = NULL,
-  y_limits_wide = CE_SHARED_Y_LIMITS$wide, y_limits_narrow = CE_SHARED_Y_LIMITS$narrow,
+  y_limits_wide = EDSM_CE_YLIM$wide, y_limits_narrow = EDSM_CE_YLIM$narrow,
   param_labels = ce_x_labels,
   y_axis_label = "Predicted CPUE (catch per 10,000 m³)",
   tps_title = paste("EDSM", RUNS$wy$label), edsm_title = paste("EDSM", RUNS$full$label),

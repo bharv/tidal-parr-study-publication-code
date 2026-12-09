@@ -454,8 +454,9 @@ for (set in c("main", "appendix")) {
   }
   ce_fig <- combined_cond_effects_plot_cached(
     tps_result = ce_wy, edsm_result = ce_full,
-    # same axis grouping and fixed limits as the TPS/EDSM figure (CE_SHARED_Y_LIMITS, defined
-    # in the notebook's ccep-cached chunk), so the panels can be read against each other
+    # same axis grouping as the TPS/EDSM figure; limits CE_SHARED_Y_LIMITS (0-15 / 0-5, defined
+    # in the notebook's ccep-cached chunk); taller than the main-text and EDSM appendix figures
+    # (0-6 / 0-2) because SKT predicted CPUE is ~5-6x EDSM's
     wide_y_params = "b_out30_z",
     narrow_y_params = NULL,
     y_limits_wide = CE_SHARED_Y_LIMITS$wide, y_limits_narrow = CE_SHARED_Y_LIMITS$narrow,
