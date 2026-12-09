@@ -1,7 +1,7 @@
-# tps_pnas_submission
+# tidal-parr-study-publication-code
 
 Analysis code for the Tidal Parr Survey (TPS) and Enhanced Delta Smelt Monitoring (EDSM)
-juvenile Chinook salmon analysis submitted to *PNAS*. It covers data preparation, every reported
+juvenile Chinook salmon analysis submitted to *Estuaries and Coasts*. It covers data preparation, every reported
 Bayesian model set, the model diagnostics, and the code that draws the final figures. Also covered is the code for the
 salinity / temperature / water-year analysis appendix.
 
@@ -13,7 +13,7 @@ re-downloaded with `00_data/00_download_web_data.R`.
 
 ## Layout and run order
 
-Run everything from the **repository root**: open `tps_pnas_submission.Rproj` in RStudio, or
+Run everything from the **repository root**: open `tidal-parr-study-publication-code.Rproj` in RStudio, or
 `setwd()` to this folder. Each notebook finds the root itself, so knitting from a sub-folder
 also works.
 

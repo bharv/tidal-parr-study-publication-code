@@ -4,7 +4,7 @@
 # EDSM model frame for the FULL Kodiak record, WY2017-2025 (Dec-Jun), built from the
 # settled tow table data/derived_edsm_full_record/EDSM_tows_WY2017_2025_Dec_Jun.csv.
 #
-# Follows tps_pnas_submission/00_data/01_build_model_datasets.Rmd sections 1 + 4 exactly:
+# Follows tidal-parr-study-publication-code/00_data/01_build_model_datasets.Rmd sections 1 + 4 exactly:
 #   * n_l_75 / CPUE_l_75 / Chinook_Salmon_CPUE: NA -> 0 (missing = no Chinook caught)
 #   * Salinity filled from Specific_Conductivity with swSCTp(conductivityUnit = "mS/cm"),
 #     exactly as there (i.e. physically wrong; no main-text model uses it)
