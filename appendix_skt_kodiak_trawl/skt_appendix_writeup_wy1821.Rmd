@@ -63,17 +63,19 @@ chk <- inner_join(comp %>% mutate(k = paste(StationCode, date)),
 stopifnot(all(chk$Chinook_Salmon_Catch_comp == chk$Chinook_Salmon_Catch_db),
           all(chk$n_l_75_exp_comp == chk$n_l_75_db))
 
-# Fig. S4/S7 conditioning: each record's 90th-percentile 30-day outflow; tows "near" it are
-# those at >= 75% of that value (the solid range and the black rug in the figures)
+# Fig. S4/S7 conditioning (2026-12-08): 2,000 cms, as the main-text TPS/EDSM figure; tows
+# "near" it are those at >= 75% of that value (the solid range and the black rug in the figures)
 cms <- function(d) d$OUT_Moving_Mean_30d * 0.0283168
-q90 <- function(d) unname(quantile(cms(d), 0.9))
-near_hi <- function(d) cms(d) >= 0.75 * q90(d)
+HI_CMS <- 2000
+near_hi <- function(d) cms(d) >= 0.75 * HI_CMS
 f0 <- function(x) formatC(round(x, -1), format = "d", big.mark = ",")
 pc <- function(x) sprintf("%.0f%%", 100 * x)
-# tows at or above the 90th percentile: share of positive tows; catch per volume vs other tows
-ge90 <- function(d) cms(d) >= q90(d)
-pos90 <- function(d) pc(mean(ge90(d)[d$n_l_75 > 0]))
-cpue_ratio <- function(d) { h <- ge90(d)
+# tows at or above 2,000 cms: share of tows and of positive tows; catch per volume vs other tows
+ge_hi <- function(d) cms(d) >= HI_CMS
+share_hi <- function(d) pc(mean(ge_hi(d)))
+pos_hi <- function(d) pc(mean(ge_hi(d)[d$n_l_75 > 0]))
+secchi_near <- function(d) { x <- sort(d$Secchi[near_hi(d)], decreasing = TRUE); x[1:2] }
+cpue_ratio <- function(d) { h <- ge_hi(d)
   sprintf("%.1f", (sum(d$n_l_75[h]) / sum(d$Volume[h])) / (sum(d$n_l_75[!h]) / sum(d$Volume[!h]))) }
 hi_txt <- function(d) sprintf("%d tows, %d with catch, from %s", sum(near_hi(d)),
   sum(d$n_l_75[near_hi(d)] > 0), {wy <- sort(unique(d$water_year[near_hi(d) & d$n_l_75 > 0]))
@@ -225,7 +227,7 @@ kable(s2, align = "rlrrrr", caption = paste(
 
 The remaining station-level terms (distance off the main stem, its interaction with outflow and water-body type) carry little stacking weight in WY2018–2021 and their posteriors span zero widely; they neither confirm nor contradict the full record. Terms that also enter an interaction are main effects at each record's own covariate means, so their comparison is approximate.
 
-Fig. S4 shows the same agreement on the response scale: expected catch rises with outflow and falls with Secchi depth and distance downstream in both records, with WY2018–2021 bands far wider (and cut off at the shared y-axis limits). The Secchi-depth and water-body-type panels are drawn at each record's own high (90th-percentile) outflow, where parr were present; no tow near that outflow had a Secchi depth above 104 cm in the full record, and only one (200 cm) did in WY2018–2021. Over WY2018–2021 the outflow range is also narrower (SD `r f1(1 / sd_ratio[["b_out30_z"]], 2)` times that of the full record), so the short record does not reach the high-outflow conditions where the full-record curve rises most steeply.
+Fig. S4 shows the same agreement on the response scale: expected catch rises with outflow and falls with Secchi depth and distance downstream in both records, with WY2018–2021 bands far wider (and cut off at the shared y-axis limits). The Secchi-depth and water-body-type panels are drawn at 2,000 cms, the conditioning outflow of the main-text TPS/EDSM figure, so both records are read at the same high outflow, where parr were present; among tows near that outflow (≥ 1,500 cms) one had a Secchi depth of `r secchi_near(tows_wy)[1]` cm in each record, and the next clearest was `r secchi_near(tows_wy)[2]` cm (WY2018–2021) and `r secchi_near(tows_fr)[2]` cm (full record). Over WY2018–2021 the outflow range is also narrower (SD `r f1(1 / sd_ratio[["b_out30_z"]], 2)` times that of the full record), so the short record does not reach the high-outflow conditions where the full-record curve rises most steeply.
 
 **Conclusion.** The SKT data from the TPS years agree in direction with the 22-year SKT record for outflow, water clarity and distance downstream, with much less certainty, as expected from `r sum(tows_wy$n_l_75)` parr < 75 mm in `r pos_wy` positive tows. Nothing in the short record contradicts the full record.
 
@@ -265,8 +267,8 @@ figc("model_comparison_skt_full_loo_lines")
 figc("skt_wy1821_vs_full_butterfly_forest_alt4")
 ```
 
-```{r fig-s4, fig.cap = sprintf("**Figure S4.** Stacked-ensemble conditional effects on expected catch of parr < 75 mm per 10,000 m³ swept, WY2018–2021 (left) and full record WY2002–2023 (right): posterior median (line) and 90%% interval (band), population level. Each column is conditioned on its own record, since the question is whether the WY2018–2021 inference holds over the longer record. Secchi-depth and water-body-type panels are drawn at the record's 90th-percentile 30-day outflow (%s and %s cms), the top interaction level, because catch rates were higher there, although catch was not confined to high flow: tows at or above it (10%% of tows) were %s and %s of positive tows and caught %s and %s times as many parr per volume as other tows. Within each model, under the log link, proportional effects do not depend on this value, which sets only the CPUE scale. Other continuous covariates are at record means, water-year day at its mean and water-body type at Distributary; the outflow panel holds all others at their means; interaction panels show each record's 10th, 50th and 90th percentiles. Lines and bands are solid over the covariate range in tows near the conditioning outflow (≥ 75%% of the 90th percentile: WY2018–2021, %s; full record, %s; ±25%% for the 10th and 50th percentiles) and dashed with a faint band outside it. X-axis ticks mark observed tows, black near the 90th-percentile outflow and grey otherwise (all tows are in the fits). Y-axes are 0–15 for outflow and 0–5 otherwise, taller than in the main-text TPS/EDSM figure and the EDSM appendix figure (0–6 and 0–2) because predicted SKT catch rates are several times higher; bands are cut off at the top, and an arrow with the printed upper bound marks a water-body interval that exceeds it.", f0(q90(tows_wy)), f0(q90(tows_fr)), pos90(tows_wy), pos90(tows_fr), cpue_ratio(tows_wy), cpue_ratio(tows_fr), hi_txt(tows_wy), hi_txt(tows_fr)), out.width = "100%"}
-figc("skt_wy1821_vs_full_conditional_effects_origscale")
+```{r fig-s4, fig.cap = sprintf("**Figure S4.** Stacked-ensemble conditional effects on expected catch of parr < 75 mm per 10,000 m³ swept, WY2018–2021 (left) and full record WY2002–2023 (right): posterior median (line) and 90%% interval (band), population level. Both columns use the conditioning of the main-text TPS/EDSM figure, so the two records, and the TPS and EDSM results, are read at the same outflow. Secchi-depth and water-body-type panels are drawn at a 30-day outflow of 2,000 cms, because catch rates were higher at high outflow, although catch was not confined to high flow: tows at or above it (%s and %s of tows) were %s and %s of positive tows and caught %s and %s times as many parr per volume as other tows. Within each model, under the log link, proportional effects do not depend on this value, which sets only the CPUE scale. Other continuous covariates are at record means, water-year day at its mean and water-body type at Distributary; the outflow panel holds all others at their means; interaction panels show 200, 350 and 2,000 cms. Lines and bands are solid over the covariate range in tows near the conditioning outflow (≥ 1,500 cms: WY2018–2021, %s; full record, %s; ±25%% for 200 and 350 cms) and dashed with a faint band outside it. X-axis ticks mark observed tows, black at ≥ 1,500 cms and grey otherwise (all tows are in the fits). Y-axes are 0–15 for outflow and 0–5 otherwise, taller than in the main-text TPS/EDSM figure and the EDSM appendix figure (0–6 and 0–2) because predicted SKT catch rates are several times higher; bands are cut off at the top, and an arrow with the printed upper bound marks a water-body interval that exceeds it.", share_hi(tows_wy), share_hi(tows_fr), pos_hi(tows_wy), pos_hi(tows_fr), cpue_ratio(tows_wy), cpue_ratio(tows_fr), hi_txt(tows_wy), hi_txt(tows_fr)), out.width = "100%"}
+figc("skt_wy1821_vs_full_conditional_effects_origscale_shared2000")
 ```
 
 # 5. Diagnostics
@@ -287,8 +289,8 @@ figc("sal_model_comparison_skt_wy1821db_loo_lines")
 figc("sal_model_comparison_skt_full_loo_lines")
 ```
 
-```{r fig-s7, fig.cap = "**Figure S7.** Stacked-ensemble conditional effects with the salinity and temperature models included in the ensemble, WY2018–2021 (left) and full record WY2002–2023 (right), as in Fig. S4 (same conditioning at each record's 90th-percentile outflow, for the same reason; same solid/dashed ranges, rug colours and y-axes), with a salinity row added. Salinities above about 7 PSU (WY2018–2021) and 5 PSU (full record) were not sampled near the 90th-percentile outflow, so most of each salinity curve is dashed.", out.width = "100%"}
-figc("sal_skt_wy1821_vs_full_conditional_effects_origscale")
+```{r fig-s7, fig.cap = "**Figure S7.** Stacked-ensemble conditional effects with the salinity and temperature models included in the ensemble, WY2018–2021 (left) and full record WY2002–2023 (right), as in Fig. S4 (same conditioning at 2,000 cms, for the same reason; same solid/dashed ranges, rug colours and y-axes), with a salinity row added. Salinities above about 7 PSU (WY2018–2021) and 9 PSU (full record) were not sampled near 2,000 cms, so most of each salinity curve is dashed.", out.width = "100%"}
+figc("sal_skt_wy1821_vs_full_conditional_effects_origscale_shared2000")
 ```
 
 # 7. Code and data availability

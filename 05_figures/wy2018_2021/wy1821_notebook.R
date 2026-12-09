@@ -29,6 +29,7 @@ WY_HIGH_CMS     <- 2000                 # shared conditioning outflow (Check 1)
 WY_LEVELS_CMS   <- c(200, 350, 2000)    # shared interaction levels (Check 2)
 WY_BAND         <- 0.25                 # "near" a level = within +-25%; high level: >= 0.75 x level
 WY_CE_HEIGHT_IN       <- 7.4   # CE height: 9.25 in (235 mm) after dropping 1 of 6 rows, then -20% -> 7.4 in (188 mm)
+WY_CE_NOOFFMAIN_HEIGHT_IN <- 7.4 * 4 / 5 + 0.15  # 4-row CE (no distance off mainstem): same panel heights
 WY_WIDE_YLIM          <- c(0, 6)  # outflow-row y-axis (bands above 6 are clipped)
 WY_NARROW_YLIM_FIXED  <- c(0, 2)  # other panels; NULL = smallest round top clearing all in-support bands
                                  # (bars past the top get an arrow + printed bound; ribbons are clipped)

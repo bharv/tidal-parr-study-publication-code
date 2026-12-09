@@ -243,6 +243,7 @@ bf <- combined_cluster_butterfly_plot_alt4(
 # Same physical axis spacing as the 16-axis, 234 mm TPS/EDSM template (15 gaps + 0.64 + 0.55
 # padding + ~1 row of x-axis), scaled to this figure's axes and padding.
 mm_per_row <- 234 / (15 + 0.64 + 0.55 + 1)
+if (Sys.getenv("EDSM_ONLY") != "ce")                                     # EDSM_ONLY=ce: CE figure only
 save_set(bf, paste0(WY_CFG$stem, "_butterfly_forest_alt4"), 84 / 25.4,   # E&C one column
          mm_per_row * (K_params - 1 + PAD_TOP + PAD_BOT + 1) / 25.4)
 if (Sys.getenv("EDSM_ONLY") == "butterfly") quit(save = "no")   # quick iteration on figure 1
@@ -262,20 +263,30 @@ if (Sys.getenv("EDSM_ONLY") == "butterfly") quit(save = "no")   # quick iteratio
 #  - y-limits EDSM_CE_YLIM (0-6 / 0-2, as the main-text WY1821 figure); a water-body bar past the top is truncated with an
 #    arrow and its upper bound printed;
 #  - "Shoal" -> "Open Shoal", "Terminal" -> "Terminal Channel".
+#
+# 2026-12-08 (user: "match main text"): both records now use the main-text conditioning --
+# non-outflow main effects at 2,000 cms, distance x outflow panels at 200 / 350 / 2,000 cms
+# (edsm_build_comparison_caches.R, EDSM_CE_MODE=shared -> <tag>_ce_shared2000_cache.rds); legend
+# colours and order as the main text (200 first; ggplot default hue); water-body label "Shoal" as
+# the main text. New stem *_shared2000; the q90 figure above is left in place.
 # =============================================================================
 CE_HIGH_FRAC  <- 0.75    # high level: tows with out30 >= 0.75 x the 90th-percentile outflow
 CE_BAND       <- 0.25    # 10th/50th levels: tows within +-25%
 CE_WIDTH_IN   <- 6.5     # 165.1 mm, as the main-text TPS/EDSM figure
 CE_ROW_IN     <- 7.4 / 5 # 188.0 mm for 5 rows (main set); the salinity set adds one row (225 mm cap)
-level_fix     <- c("Shoal" = "Open Shoal", "Terminal" = "Terminal Channel")
+level_fix     <- c("Terminal" = "Terminal Channel")   # "Shoal" kept, as the main text (2026-12-08)
+CE_HIGH_CMS   <- 2000                 # = WY_HIGH_CMS   (scripts/wy2018_2021/wy1821_notebook.R)
+CE_LEVELS_CMS <- c(200, 350, 2000)    # = WY_LEVELS_CMS
+cms_to_z_of <- function(cms, d) { x <- d$OUT_Moving_Mean_30d * CMS; (cms - mean(x)) / sd(x) }
 
 for (k in names(RUNS)) {
-  hf <- read_rds_icloud(file.path(EDSM_DIR, "cache", paste0(RUNS[[k]]$tag, "_ce_highflow_cache.rds")))
-  q90 <- unname(quantile(RUNS[[k]]$data$OUT_Moving_Mean_30d, hf$cond_prob)) * CMS
-  stopifnot(hf$cond_prob == 0.9, abs(hf$cond_cms - q90) < 1e-6,
-            identical(hf$weights, RUNS[[k]]$cache$weights))
-  RUNS[[k]]$ce_hf <- hf$ce
-  RUNS[[k]]$q_cms <- unname(quantile(RUNS[[k]]$data$OUT_Moving_Mean_30d, c(0.1, 0.5, 0.9))) * CMS
+  sh <- read_rds_icloud(file.path(EDSM_DIR, "cache", paste0(RUNS[[k]]$tag, "_ce_shared2000_cache.rds")))
+  stopifnot(sh$cond_cms == CE_HIGH_CMS, identical(sh$levels_cms, CE_LEVELS_CMS),
+            identical(sh$weights, RUNS[[k]]$cache$weights))
+  ce <- RUNS[[k]]$cache$ce$main                   # outflow panel: unconditioned, from the figure cache
+  ce[names(sh$ce$main)] <- sh$ce$main
+  RUNS[[k]]$ce_hf <- list(main = ce)
+  RUNS[[k]]$q_cms <- CE_LEVELS_CMS
 }
 
 # tows "at" an outflow level (cms): >= CE_HIGH_FRAC x the top level, else within +-CE_BAND
@@ -305,7 +316,6 @@ to_brms_ce <- function(ce, run) {
       return(r)
     }
     if (grepl(":", eff, fixed = TRUE)) {
-      # factor, highest outflow first: brms' order in the TPS/EDSM figure (blue = high outflow)
       lev <- sort(unique(d$level))
       stopifnot(length(lev) == 3L)
       lev_cms <- lev * sd(dat$OUT_Moving_Mean_30d) * CMS + mean(dat$OUT_Moving_Mean_30d) * CMS
@@ -317,10 +327,10 @@ to_brms_ce <- function(ce, run) {
         supp[idx] <- d[[xv]][idx] >= rg[1] & d[[xv]][idx] <= rg[2]
       }
       r <- cbind(effect1__ = d[[xv]],
-                 effect2__ = factor(d$level, levels = sort(unique(d$level), decreasing = TRUE)),
+                 effect2__ = d$level,     # numeric z, as the main text: legend 200 first
                  base, supp__ = supp)
     } else {
-      stopifnot(max(abs(d$out30_z - quantile(dat$out30_z, 0.9))) < 1e-9)   # conditioning applied
+      stopifnot(max(abs(d$out30_z - cms_to_z_of(CE_HIGH_CMS, dat))) < 1e-6)   # conditioning applied
       rg <- range(x[hi_tows])
       r  <- cbind(effect1__ = d[[eff]], base, supp__ = d[[eff]] >= rg[1] & d[[eff]] <= rg[2])
     }
@@ -461,9 +471,10 @@ ce_fig <- combined_cond_effects_plot_cached(
   show_facet_subtitles = FALSE, legend_position = "right",
   tps_z_stats = zs_wy, edsm_z_stats = zs_full, facet_spec = spec,
   tps_rug_data = NULL, edsm_rug_data = NULL)      # rug drawn by the plot_ce_effect override
-save_set(ce_fig, paste0(WY_CFG$stem, "_conditional_effects_origscale"),
+save_set(ce_fig, paste0(WY_CFG$stem, "_conditional_effects_origscale_shared2000"),
          CE_WIDTH_IN, CE_ROW_IN * length(unique(spec$row)))
 plot_ce_effect <- plot_ce_effect_orig
+if (Sys.getenv("EDSM_ONLY") == "ce") { cat("DONE (CE only)\n"); quit(save = "no") }
 
 # =============================================================================
 # 3. Model comparison, one figure per record and model set (template: *_lines style)

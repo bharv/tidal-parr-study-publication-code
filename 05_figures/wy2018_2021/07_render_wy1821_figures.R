@@ -14,6 +14,7 @@
 #
 # One figure per process (marquee glyph glitch: never draw a butterfly after the CE figure):
 #   Rscript 05_figures/wy2018_2021/07_render_wy1821_figures.R ce          # catch CE, original scale (needs 06b)
+#   Rscript 05_figures/wy2018_2021/07_render_wy1821_figures.R ce_nooffmain  # same, distance-off-mainstem row dropped
 #   Rscript 05_figures/wy2018_2021/07_render_wy1821_figures.R alt4        # butterfly, annotated
 #   Rscript 05_figures/wy2018_2021/07_render_wy1821_figures.R alt5        # butterfly, clean
 # Optional second argument: folder for PNG previews. Default: output_figs/png_previews.
@@ -29,7 +30,7 @@
 source("05_figures/wy2018_2021/wy1821_notebook.R")
 args    <- commandArgs(trailingOnly = TRUE)
 what    <- args[1]
-preview <- if (length(args) >= 2) args[2] else if (what %in% c("ce", "alt4", "alt5")) WY_PREVIEW_DIR else NA
+preview <- if (length(args) >= 2) args[2] else if (what %in% c("ce", "ce_nooffmain", "alt4", "alt5")) WY_PREVIEW_DIR else NA
 dir.create(WY_MAIN_OUT, showWarnings = FALSE)
 
 save_preview <- function(p, name, w_in, h_in) {
@@ -39,7 +40,7 @@ save_preview <- function(p, name, w_in, h_in) {
                   dpi = 600, bg = "white")   # 600-dpi copy for the submission .docx (2026-12-06)
 }
 
-if (what == "ce") {
+if (what %in% c("ce", "ce_nooffmain")) {
   stopifnot(file.exists(WY_CE_CACHE))
   wy_run(until = "build-or-load-cache", extra = "build-or-load-cache")
   stopifnot(cache_path == WY_CACHE, nrow(tow_12_6_edsm_wq_nona) == 3637L)
@@ -171,6 +172,13 @@ if (what == "ce") {
   }
   ci <- combined_cond_plot_inputs_origscale
   stopifnot(dirname(ci$output_file) == WY_MAIN_OUT, grepl("_wy1821$", ci$output_file))
+  # 2026-12-09 (user): ce_nooffmain = same figure without the distance-off-mainstem row (row 4);
+  # panel heights kept, so the figure is shorter (WY_CE_NOOFFMAIN_HEIGHT_IN)
+  if (what == "ce_nooffmain") {
+    ci$facet_spec    <- dplyr::filter(ci$facet_spec, !grepl("distance_m_z", covariate))
+    ci$output_file   <- paste0(ci$output_file, "_nooffmain")
+    ci$output_height <- WY_CE_NOOFFMAIN_HEIGHT_IN
+  }
   ens_cond_combined_orig <- combined_cond_effects_plot_cached(
     tps_result           = cond_catch$tps_result,
     edsm_result          = cond_catch$edsm_result,

@@ -21,6 +21,13 @@
 # (Distributary); interaction panels at the 10/50/90th percentiles of the record's outflow;
 # 5/95% bands.
 #
+# EDSM_CE_MODE=shared (2026-12-08, user: "match main text"): writes ONLY
+#   <tag>_ce_shared2000_cache.rds  CE with the main-text WY2018-2021 conditioning, shared by both
+#                             records: non-outflow main effects at 2,000 cms, distance x outflow
+#                             panels at 200 / 350 / 2,000 cms (WY_HIGH_CMS / WY_LEVELS_CMS in
+#                             scripts/wy2018_2021/wy1821_notebook.R); only fits with weight > 0 read
+#   EDSM_CE_MODE=shared caffeinate -ims Rscript edsm_full_record_appendix/edsm_build_comparison_caches.R
+#
 # Needs the fit .rds files: working project only (the submission repo carries the caches).
 # Refuses to overwrite an existing cache.
 #   caffeinate -ims Rscript edsm_full_record_appendix/edsm_build_comparison_caches.R [wy1821|full]
@@ -35,6 +42,10 @@ dir.create(OUT, showWarnings = FALSE, recursive = TRUE)
 CFS_TO_CMS <- 0.0283168
 VOLUME_REF <- 10000
 HIGH_PROB  <- 0.9
+MODE       <- Sys.getenv("EDSM_CE_MODE", "q90")
+SHARED_HIGH_CMS   <- 2000                 # = WY_HIGH_CMS   (main-text WY2018-2021 CE figure)
+SHARED_LEVELS_CMS <- c(200, 350, 2000)    # = WY_LEVELS_CMS
+INT_EFFECTS <- c("distance_along_channel_z:out30_z", "distance_m_z:out30_z")
 CE_EFFECTS   <- c("out30_z", "secchi_z", "dox_z", "distance_along_channel_z:out30_z",
                   "distance_m_z:out30_z", "habitat2020")
 COND_EFFECTS <- c("secchi_z", "dox_z", "habitat2020")       # conditioned at the 90th-pct outflow
@@ -69,7 +80,7 @@ base_row <- function(data) {
          water_year_day = mean(data$water_year_day), Volume = VOLUME_REF,
          habitat2020 = factor(levels(data$habitat2020)[1], levels = levels(data$habitat2020)))
 }
-build_effect_grid <- function(effect, data, resolution = 100) {
+build_effect_grid <- function(effect, data, resolution = 100, levels_z = NULL) {
   b <- base_row(data)
   if (effect == "habitat2020") {
     g <- b[rep(1, nlevels(data$habitat2020)), ]
@@ -82,7 +93,7 @@ build_effect_grid <- function(effect, data, resolution = 100) {
   if (length(parts) == 1L) {
     g <- b[rep(1, resolution), ]; g[[xv]] <- xs; g$level <- NA_real_
   } else {
-    lv <- parts[2]; q <- quantile(data[[lv]], c(0.1, 0.5, 0.9))
+    lv <- parts[2]; q <- if (is.null(levels_z)) quantile(data[[lv]], c(0.1, 0.5, 0.9)) else levels_z
     g <- b[rep(1, resolution * 3), ]
     g[[xv]] <- rep(xs, 3); g[[lv]] <- rep(q, each = resolution); g$level <- rep(q, each = resolution)
   }
@@ -122,8 +133,41 @@ summarise_ce <- function(acc, grids, probs = c(0.05, 0.95)) lapply(setNames(name
   g$effect <- eff; g
 })
 
+cms_to_z <- function(cms, data) { x <- data$OUT_Moving_Mean_30d; (cms / CFS_TO_CMS - mean(x)) / sd(x) }
+
 for (k in names(RUNS)) {
   r <- RUNS[[k]]
+  if (MODE == "shared") {
+    f_sh <- file.path(OUT, paste0(r$tag, "_ce_shared2000_cache.rds"))
+    if (file.exists(f_sh)) { message(k, ": ", basename(f_sh), " exists -- skipped (no overwrite)"); next }
+    dat <- read.csv(r$data, stringsAsFactors = FALSE)
+    dat$habitat2020 <- factor(dat$habitat2020)
+    stopifnot(nrow(dat) == r$n, max(abs(cms_to_z(dat$OUT_Moving_Mean_30d * CFS_TO_CMS, dat) - dat$out30_z)) < 1e-8)
+    wt <- read.csv(file.path(r$fit_dir, "fit_edsm0-21_kfold5_station_weights.csv"))
+    w  <- setNames(wt$stacking, wt$model)
+    stopifnot(length(w) == 22, abs(sum(w) - 1) < 1e-6)
+    z_high <- cms_to_z(SHARED_HIGH_CMS, dat); z_lev <- cms_to_z(SHARED_LEVELS_CMS, dat)
+    message(sprintf("%s: out30_z at %s cms = %s", k, paste(SHARED_LEVELS_CMS, collapse = "/"),
+                    paste(round(z_lev, 3), collapse = "/")))
+    grids <- c(setNames(lapply(COND_EFFECTS, function(e) { g <- build_effect_grid(e, dat); g$out30_z <- z_high; g }), COND_EFFECTS),
+               setNames(lapply(INT_EFFECTS, build_effect_grid, data = dat, levels_z = z_lev), INT_EFFECTS))
+    acc <- list()
+    for (nm in names(w)[w > 0]) {
+      fit <- read_rds_icloud(file.path(r$fit_dir, paste0(nm, ".rds")))
+      stopifnot(nobs(fit) == r$n)
+      for (eff in names(grids)) {
+        pr <- w[[nm]] * epred_marginal(fit, grids[[eff]])
+        acc[[eff]] <- if (is.null(acc[[eff]])) pr else acc[[eff]] + pr
+      }
+      rm(fit); gc(verbose = FALSE); message("  ", nm, sprintf(" (w = %.3f)", w[[nm]]))
+    }
+    saveRDS(list(ce = list(main = summarise_ce(acc, grids)), weights = list(main = w),
+                 cond_cms = SHARED_HIGH_CMS, levels_cms = SHARED_LEVELS_CMS, cond_out30_z = z_high,
+                 levels_out30_z = z_lev, cond_effects = names(grids), built = Sys.time(),
+                 volume_ref = VOLUME_REF), f_sh)
+    message("wrote ", f_sh)
+    next
+  }
   f_cache <- file.path(OUT, paste0(r$tag, "_figure_cache.rds"))
   f_hf    <- file.path(OUT, paste0(r$tag, "_ce_highflow_cache.rds"))
   if (file.exists(f_cache) || file.exists(f_hf)) { message(k, ": cache exists -- skipped (no overwrite)"); next }
